@@ -16,8 +16,6 @@ const ROTA_ANTIGA = ['', 'mas' + 'ter'].join('/');
 const EXCECOES = new Set([
   // Migração já aplicada no Supabase: não se edita (o comentário perde o valor com a rota antiga desligada).
   'backend/supabase/migrations/20261205120000_precos_e_painel.sql',
-  // TODO: tirar daqui quando o PR do Front que limpa o comentário da linha 1 entrar no Main.
-  'site/src/scripts/preco.ts',
 ]);
 
 /** Arquivos que iriam para o git: os versionados e os novos que o .gitignore não barra. */

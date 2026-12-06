@@ -19,8 +19,9 @@ Pasta: `$OPERACAO/site/` · Node 22+ · `npm install` uma vez.
 - **Publicação** (variáveis de build, lidas em `scripts/comum.mjs`):
   - `ADP_SITE_URL`: endereço público do site (`https://...`). Gera o canonical, o `og:url` e a imagem de pré-visualização de link. Vazio = essas tags não saem.
   - `ADP_INDEXAR=1`: só no build de produção. Sem ele o HTML sai com `noindex`. Exige `ADP_SITE_URL`, senão o build para.
-  - `ADP_API_PRECOS`: endereço da API de preços (`https://...`). Vazio = o site não chama a API e mostra "consulte".
+  - `ADP_API_PRECOS`: endereço do servidor da API de preços, só a origem (ex.: `https://api.exemplo.com.br`), sem `/api/precos`: o site acrescenta esse caminho. Vazio = o site não chama a API e mostra "consulte".
   - Prévia no OpenBot: `ADP_SITE_URL=<endereço da prévia>`, sem `ADP_INDEXAR`.
+  - `public/robots.txt` libera tudo e não lista nenhum caminho. Quem decide a indexação é o `noindex` acima: o robô precisa ler a página para vê-lo, e um `Disallow` revelaria o endereço que ele tenta esconder.
 
 ## Publicar
 
