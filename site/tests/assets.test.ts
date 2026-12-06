@@ -1,5 +1,6 @@
 // Estrutura de imagens: nada solto, toda foto do catálogo no repositório e registrada.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { describe, it } from 'node:test';
@@ -33,6 +34,25 @@ describe('imagens nunca soltas', () => {
       .map((p) => relative(join(SITE, 'src'), p).split(sep).join('/'))
       .filter((r) => !/^assets\/(produtos|texturas)\//.test(r));
     assert.deepEqual(soltas, []);
+  });
+});
+
+describe('nenhuma captura de tela no GitHub', () => {
+  const RAIZ = resolve(SITE, '..');
+  /** Arquivos que iriam para o git: os versionados e os novos que o .gitignore não barra. */
+  const doRepositorio = (...pastas: string[]): string[] =>
+    execFileSync('git', ['-C', RAIZ, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...pastas], { encoding: 'utf8' })
+      .split('\0').filter((a) => a && existsSync(join(RAIZ, a)));
+
+  it('backend/, painel/ e .github/ não têm imagem (só o favicon do painel)', () => {
+    const imagens = doRepositorio('backend/', 'painel/', '.github/')
+      .filter((a) => IMAGEM.test(a) && a !== 'painel/public/favicon.svg');
+    assert.deepEqual(imagens, []);
+  });
+
+  it('nenhuma pasta de capturas entra no repositório', () => {
+    const capturas = doRepositorio('.').filter((a) => /(^|\/)(capturas|screenshots)\/|\.capture\.png$/i.test(a));
+    assert.deepEqual(capturas, []);
   });
 });
 

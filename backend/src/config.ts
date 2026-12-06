@@ -27,6 +27,8 @@ export interface Configuracao {
   readonly captcha: ConfiguracaoCaptcha | null;
   readonly banco: ConfiguracaoBanco;
   readonly catalogoCsv: string | null;
+  /** Endereço secreto do painel administrativo (PAINEL_ROTA). Nunca vai para log, doc ou repositório. */
+  readonly painelRota: string;
   readonly pastaPainel: string;
   readonly pastaSite: string | null;
   readonly origensPermitidas: readonly string[];
@@ -78,11 +80,40 @@ export function lerConfiguracao(env: NodeJS.ProcessEnv = process.env): Configura
     captcha: lerCaptcha(ler, cookieSeguro),
     banco: lerBanco(ler, obrigatorio),
     catalogoCsv: caminho('CATALOGO_CSV'),
+    painelRota: lerPainelRota(ler('PAINEL_ROTA')),
     pastaPainel: caminho('PAINEL_DIST', '../painel/dist') ?? resolve(PASTA_BACKEND, '../painel/dist'),
     pastaSite: caminho('SITE_DIST'),
     origensPermitidas: ler('ORIGENS_PERMITIDAS').split(',').map((o) => o.trim()).filter(Boolean),
     fusoLoja: ler('FUSO_LOJA', 'America/Sao_Paulo'),
   };
+}
+
+const ROTA_MINIMO = 24;
+const ROTA_CARACTERES_DIFERENTES = 12;
+/** Começos de endereço que um robô testa primeiro, ou que se confundem com a API pública. */
+const ROTA_COMECOS_PROIBIDOS = ['master', 'admin', 'api'];
+
+/**
+ * O painel administrativo só existe no endereço de PAINEL_ROTA (ex.: /Ab3...), longo e aleatório.
+ * As mensagens de erro nunca repetem o valor: ele não pode cair em log.
+ */
+function lerPainelRota(valor: string): string {
+  const ajuda = 'gere um valor com o comando do backend/.env.example';
+  if (!valor) throw new ErroConfiguracao(`Defina PAINEL_ROTA no arquivo backend/.env (${ajuda})`);
+  const nome = valor.slice(1);
+  if (!valor.startsWith('/') || !/^[A-Za-z0-9_-]+$/.test(nome)) {
+    throw new ErroConfiguracao(`PAINEL_ROTA deve ser uma barra seguida só de letras, números, "-" e "_" (${ajuda})`);
+  }
+  const fraca =
+    nome.length < ROTA_MINIMO ||
+    new Set(nome).size < ROTA_CARACTERES_DIFERENTES ||
+    !/[a-z]/.test(nome) || !/[A-Z]/.test(nome) || !/[0-9]/.test(nome) ||
+    ROTA_COMECOS_PROIBIDOS.some((comeco) => nome.toLowerCase().startsWith(comeco));
+  if (fraca) {
+    throw new ErroConfiguracao(
+      `PAINEL_ROTA fraca: use ${ROTA_MINIMO}+ caracteres aleatórios, com maiúsculas, minúsculas e números (${ajuda})`);
+  }
+  return valor;
 }
 
 /** Chaves públicas de teste do Turnstile começam assim (1x sempre aprova, 2x sempre recusa, 3x...). */

@@ -1,20 +1,21 @@
-// API do painel: tudo em /master/api/*. Só a rota de login funciona sem sessão.
+// API do painel administrativo: tudo em <PAINEL_ROTA>/api/*. Só a rota de login funciona sem sessão.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AnaliseImportacao } from '../aplicacao/analisar-importacao.ts';
 import { ACAO_LOGIN, type Autenticacao } from '../aplicacao/autenticacao.ts';
 import type { Administrador } from '../aplicacao/portas.ts';
 import type { ServicoPrecos } from '../aplicacao/precos.ts';
 import { ErroHttp, ipDe, lerCookies, lerJson, mesmaOrigem, textoDoCampo } from './requisicao.ts';
-import { CABECALHOS_MASTER, enviar, enviarJson, enviarVazio } from './respostas.ts';
+import { CABECALHOS_PAINEL, enviar, enviarJson, enviarVazio } from './respostas.ts';
 
-export const PREFIXO_API_MASTER = '/master/api/';
 export const COOKIE_SESSAO = 'adp_sessao';
 const LIMITE_LOGIN = 4 * 1024;
 /** JSON com o arquivo em base64 (cerca de 1,33 vez o tamanho do arquivo). */
 const LIMITE_PLANILHA = 2 * 1024 * 1024;
 export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export interface OpcoesMaster {
+export interface OpcoesPainel {
+  /** Endereço secreto do painel (PAINEL_ROTA): o cookie de sessão só vale nele. */
+  readonly painelRota: string;
   readonly autenticacao: Autenticacao;
   readonly precos: ServicoPrecos;
   readonly cookieSeguro: boolean;
@@ -36,14 +37,14 @@ type Rota =
   | { readonly publica: true; readonly atender: (p: Pedido) => Promise<void> }
   | { readonly publica: false; readonly atender: (p: PedidoAutenticado) => Promise<void> };
 
-export function criarApiMaster(op: OpcoesMaster) {
+export function criarApiPainel(op: OpcoesPainel) {
   const { autenticacao, precos } = op;
   const json = (res: ServerResponse, status: number, corpo: unknown, extras = {}) =>
-    enviarJson(res, status, corpo, { ...CABECALHOS_MASTER, ...extras });
+    enviarJson(res, status, corpo, { ...CABECALHOS_PAINEL, ...extras });
 
   const cookieSessao = (valor: string, maxAgeSegundos: number) =>
     [
-      `${COOKIE_SESSAO}=${valor}`, 'Path=/master', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAgeSegundos}`,
+      `${COOKIE_SESSAO}=${valor}`, `Path=${op.painelRota}`, 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAgeSegundos}`,
       ...(op.cookieSeguro ? ['Secure'] : []),
     ].join('; ');
 
@@ -79,7 +80,7 @@ export function criarApiMaster(op: OpcoesMaster) {
       publica: false,
       async atender({ req, res }) {
         await autenticacao.sair(lerCookies(req).get(COOKIE_SESSAO));
-        enviarVazio(res, 204, { ...CABECALHOS_MASTER, 'Set-Cookie': cookieSessao('', 0) });
+        enviarVazio(res, 204, { ...CABECALHOS_PAINEL, 'Set-Cookie': cookieSessao('', 0) });
       },
     },
     'POST importacoes/previa': {
@@ -122,16 +123,17 @@ export function criarApiMaster(op: OpcoesMaster) {
       publica: false,
       async atender({ res }) {
         enviar(res, 200, await precos.modeloPlanilha(), TIPO_XLSX, {
-          ...CABECALHOS_MASTER,
+          ...CABECALHOS_PAINEL,
           'Content-Disposition': 'attachment; filename="precos-modelo.xlsx"',
         });
       },
     },
   };
 
-  return async function atenderApiMaster(req: IncomingMessage, res: ServerResponse, caminho: string): Promise<void> {
+  /** `caminhoApi` é o que vem depois de <PAINEL_ROTA>/api/ (ex.: "sessao"). */
+  return async function atenderApiPainel(req: IncomingMessage, res: ServerResponse, caminhoApi: string): Promise<void> {
     const metodo = req.method ?? 'GET';
-    const rota = rotas[`${metodo} ${caminho.slice(PREFIXO_API_MASTER.length)}`];
+    const rota = rotas[`${metodo} ${caminhoApi}`];
     if (!rota) throw new ErroHttp(404, 'Rota não encontrada.');
     if (metodo !== 'GET' && !mesmaOrigem(req)) throw new ErroHttp(403, 'Origem não permitida.');
 

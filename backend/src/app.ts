@@ -73,6 +73,7 @@ export async function criarAplicacao(config: Configuracao, opcoes: OpcoesAplicac
     cookieSeguro: config.cookieSeguro,
     sessaoHoras: config.sessaoHoras,
     chaveSiteCaptcha: config.captcha?.chaveSite ?? null,
+    painelRota: config.painelRota,
     pastaPainel: config.pastaPainel,
     pastaSite: config.pastaSite,
     origensPermitidas: config.origensPermitidas,

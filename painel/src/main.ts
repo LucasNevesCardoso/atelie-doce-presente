@@ -1,4 +1,4 @@
-// Ponto de entrada do painel /master.
+// Ponto de entrada do painel administrativo.
 import { api, ErroApi } from './api.ts';
 import { aviso, el, trocarConteudo } from './dom.ts';
 import { telaImportar } from './telas/importar.ts';
