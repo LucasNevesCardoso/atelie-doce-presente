@@ -29,7 +29,7 @@ npm test
 
 Credenciais (senha do painel e chave do banco) ficam só no `.env`, que nunca entra no repositório.
 
-O build do site precisa de dados da operação (fotos e contato), que não fazem parte deste repositório.
+O site roda só com o que está aqui: `cd site && npm install && npm run build`. As imagens ficam em `site/src/assets/` e `site/public/assets/` (veja `site/LEIA-ME.md`). O WhatsApp de contato vem de `ADP_WHATSAPP` no build.
 
 ## Marca
 
