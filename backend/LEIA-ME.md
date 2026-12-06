@@ -1,18 +1,18 @@
-# Backend — preços e painel `/master`
+# Backend — preços e painel administrativo
 
 API de preços do site e painel de administrador do Ateliê Doce Presente.
-O painel existe só na rota `/master` (login e senha). O site não tem perfil nem cadastro.
+O painel administrativo (login e senha) existe só no endereço secreto definido em `PAINEL_ROTA`, no `backend/.env`. Qualquer outro endereço responde 404, como uma página que não existe. O site não tem perfil nem cadastro e nunca aponta para o painel.
 
 ## Rodar
 
 ```powershell
 cd backend
-copy .env.example .env   # troque ADMIN_SENHA (12+ caracteres) e o banco
+copy .env.example .env   # troque ADMIN_SENHA (12+ caracteres), PAINEL_ROTA e o banco
 cd ..\painel; npm install; npm run build   # gera painel/dist
 cd ..\backend; npm install; npm start
 ```
 
-- Painel: http://127.0.0.1:8787/master
+- Painel: `http://127.0.0.1:8787` seguido do valor de `PAINEL_ROTA` e de uma barra (o servidor não mostra o endereço no terminal)
 - Preços públicos (o site lê): http://127.0.0.1:8787/api/precos
 
 O usuário e a senha ficam só no `backend/.env`, que o `.gitignore` deixa fora do git.
@@ -24,7 +24,7 @@ O usuário e a senha ficam só no `backend/.env`, que o `.gitignore` deixa fora 
 | `src/dominio` | regras puras: dinheiro, regra de preço, validade |
 | `src/aplicacao` | casos de uso (login, importação, planilha padrão) e as portas |
 | `src/infra` | Supabase, SQLite, catálogo CSV, senhas e tokens |
-| `src/http` | servidor, rotas `/master/api/*` e `/api/precos`, arquivos estáticos |
+| `src/http` | servidor, API do painel, `/api/precos` e arquivos estáticos |
 | `src/compartilhado` | leitores de CSV, ZIP e XLSX, sem dependências externas |
 | `supabase/migrations` | esquema do banco de produção (tabelas, RLS e funções) |
 | `tests` | testes de unidade e de integração (`npm test`) |
@@ -67,7 +67,12 @@ Com `BANCO=sqlite`, o backend usa um arquivo local em `dados/`. Serve para teste
 
 ## Segurança
 
-- **Login:** a senha é guardada com scrypt. O cookie é HttpOnly, SameSite=Strict e vale só em `/master`. O banco guarda apenas o hash do token.
+- **Endereço do painel (`PAINEL_ROTA`):**
+  - Obrigatório: o servidor não inicia sem ele ou com um valor fraco. Regras: começa com `/`, depois só letras, números, `-` e `_`, com 24+ caracteres, maiúsculas, minúsculas e números. Não pode começar por nomes óbvios de painel (como `admin`) nem por `api`.
+  - Gere com `node -e "console.log('/'+require('crypto').randomBytes(24).toString('base64url'))"` e cole no `.env`. Se o servidor recusar o valor (raro), gere outro.
+  - O valor nunca entra no repositório, em log, doc, `robots.txt`, issue ou PR. Para trocar, mude o `.env` e reinicie o servidor: o endereço antigo passa a dar 404 e as sessões abertas param de valer, porque o cookie é preso ao endereço.
+  - As respostas do painel saem com `Referrer-Policy: no-referrer` (o endereço não vai no Referer, nem para o captcha) e `X-Robots-Tag: noindex`.
+- **Login:** a senha é guardada com scrypt. O cookie é HttpOnly, SameSite=Strict e vale só no endereço do painel. O banco guarda apenas o hash do token.
 - **Captcha no login (Cloudflare Turnstile, gratuito):**
   - O servidor confere cada resposta no Cloudflare antes de olhar a senha. Sem captcha válido o servidor responde 400, mesmo com a senha certa.
   - Cada resposta vale uma única tentativa. Se o Cloudflare não responder, o login é recusado.

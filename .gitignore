@@ -23,6 +23,11 @@ dist/
 logs/
 *.log
 
+# capturas de tela nunca vão para o GitHub (relatórios do QA ficam fora do git)
+capturas/
+screenshots/
+*.capture.png
+
 # documentos internos, relatórios de QA (achados de segurança) e arquivos gerados no build
 /site/BRIEF.md
 /site/PLANO.md

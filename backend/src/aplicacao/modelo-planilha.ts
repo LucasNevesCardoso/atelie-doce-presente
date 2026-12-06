@@ -22,7 +22,7 @@ const INSTRUCOES: readonly string[] = [
   'Deixe o preço em branco para manter o preço atual daquele produto.',
   'valido_ate é opcional: depois desse dia o site volta a mostrar "consulte". Em branco = vale até a próxima importação.',
   'Se o preço baixar, o site mostra o preço antigo riscado e o novo em destaque. Se subir, só troca o valor.',
-  'No painel /master: Importar > Escolher planilha. Confira a prévia antes de confirmar. Nada é gravado sem confirmar.',
+  'No painel administrativo: Importar > Escolher planilha. Confira a prévia antes de confirmar. Nada é gravado sem confirmar.',
   'Se uma linha tiver erro, nada é importado. O painel mostra qual linha corrigir.',
   'Produto novo? Ele precisa entrar no catálogo do site antes; depois baixe o modelo de novo.',
 ];

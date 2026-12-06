@@ -1,7 +1,8 @@
 // Cliente da API do painel. Mesmo domínio, cookie de sessão HttpOnly.
+import { baseDaApi } from './rota.ts';
 import type { Analise, Importacao, PrecoNoPainel } from './tipos.ts';
 
-const BASE = '/master/api/';
+const BASE = baseDaApi(location.pathname);
 export const URL_MODELO_PLANILHA = `${BASE}modelo.xlsx`;
 
 export class ErroApi extends Error {

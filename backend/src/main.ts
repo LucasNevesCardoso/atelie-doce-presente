@@ -13,7 +13,8 @@ async function iniciar(): Promise<void> {
 
   app.servidor.listen(config.porta, config.host, () => {
     const endereco = `http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.porta}`;
-    console.log(`Painel:        ${endereco}/master`);
+    // o endereço do painel é secreto: não vai para o terminal nem para log
+    console.log('Painel:        endereço em PAINEL_ROTA (backend/.env)');
     console.log(`Preços (API):  ${endereco}/api/precos`);
     if (config.pastaSite) console.log(`Site:          ${endereco}/`);
     console.log(`Banco:         ${config.banco.tipo}`);

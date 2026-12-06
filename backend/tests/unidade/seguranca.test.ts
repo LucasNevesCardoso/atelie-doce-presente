@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { criarLimiteTentativas } from '../../src/aplicacao/limite-tentativas.ts';
 import { lerConfiguracao } from '../../src/config.ts';
 import { senhasScrypt, tokensAleatorios } from '../../src/infra/seguranca.ts';
-import { relogioDeTeste } from '../apoio.ts';
+import { relogioDeTeste, rotaDePainelAleatoria } from '../apoio.ts';
 
 describe('senhas (scrypt)', () => {
   it('gera hash com sal e confere', async () => {
@@ -53,7 +53,7 @@ describe('limite de tentativas', () => {
 });
 
 describe('configuração (.env)', () => {
-  const base = { ADMIN_USUARIO: 'admin', ADMIN_SENHA: 'senha-com-mais-de-12', BANCO: 'sqlite' };
+  const base = { ADMIN_USUARIO: 'admin', ADMIN_SENHA: 'senha-com-mais-de-12', BANCO: 'sqlite', PAINEL_ROTA: rotaDePainelAleatoria() };
 
   it('lê os padrões', () => {
     const c = lerConfiguracao(base);
@@ -93,6 +93,28 @@ describe('configuração (.env)', () => {
     }
     assert.throws(() => lerConfiguracao({ ...base, COOKIE_SEGURO: 'TRUE' }), /exige captcha/, 'TRUE conta como produção');
     assert.equal(lerConfiguracao({ ...base, COOKIE_SEGURO: ' False ' }).cookieSeguro, false);
+  });
+
+  it('PAINEL_ROTA: obrigatória e difícil de adivinhar', () => {
+    assert.equal(lerConfiguracao(base).painelRota, base.PAINEL_ROTA);
+    assert.equal(lerConfiguracao({ ...base, PAINEL_ROTA: ` ${base.PAINEL_ROTA} ` }).painelRota, base.PAINEL_ROTA);
+    const { PAINEL_ROTA: _, ...semRota } = base;
+    assert.throws(() => lerConfiguracao(semRota), /PAINEL_ROTA/);
+    const forte = 'Q7x_k2Lm-9PzR4vT8wYc3NbH';
+    assert.equal(lerConfiguracao({ ...base, PAINEL_ROTA: '/' + forte }).painelRota, '/' + forte, '24 caracteres variados bastam');
+    const fracas = [
+      '', '/', forte, `/${forte}/`, `/${forte.slice(1)}`, `/a/${forte}`, `/${forte}.html`, `/${forte} `.trim() + '?x=1',
+      `/${'a'.repeat(30)}`, `/${'ab'.repeat(15)}`, '/painel-administrativo-1234', `/${'admin'}${forte}`, `/${'Admin'}${forte}`,
+      `/${'api'}${forte}`, `/${'mas' + 'ter'}${forte}`, `/${forte}%2e`, `/${forte}ç`,
+    ];
+    for (const PAINEL_ROTA of fracas) {
+      assert.throws(() => lerConfiguracao({ ...base, PAINEL_ROTA }), /PAINEL_ROTA/, `recusa: ${JSON.stringify(PAINEL_ROTA)}`);
+    }
+  });
+
+  it('PAINEL_ROTA: a mensagem de erro nunca repete o valor', () => {
+    const quase = '/painel-administrativo-1234';
+    assert.throws(() => lerConfiguracao({ ...base, PAINEL_ROTA: quase }), (erro: Error) => !erro.message.includes(quase.slice(1)));
   });
 
   it('recusa banco desconhecido e porta inválida', () => {
