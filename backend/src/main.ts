@@ -1,0 +1,33 @@
+import { criarAplicacao } from './app.ts';
+import { carregarArquivoEnv, lerConfiguracao } from './config.ts';
+
+const HORA_MS = 60 * 60 * 1000;
+
+async function iniciar(): Promise<void> {
+  carregarArquivoEnv();
+  const config = lerConfiguracao();
+  const app = await criarAplicacao(config);
+
+  const limpeza = setInterval(() => app.autenticacao.limparSessoesVencidas().catch(console.error), HORA_MS);
+  limpeza.unref();
+
+  app.servidor.listen(config.porta, config.host, () => {
+    const endereco = `http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.porta}`;
+    console.log(`Painel:        ${endereco}/master`);
+    console.log(`Preços (API):  ${endereco}/api/precos`);
+    if (config.pastaSite) console.log(`Site:          ${endereco}/`);
+    console.log(`Banco:         ${config.banco.tipo}`);
+  });
+
+  const encerrar = () => {
+    clearInterval(limpeza);
+    app.fechar().finally(() => process.exit(0));
+  };
+  process.on('SIGINT', encerrar);
+  process.on('SIGTERM', encerrar);
+}
+
+iniciar().catch((erro) => {
+  console.error(erro instanceof Error ? erro.message : erro);
+  process.exit(1);
+});

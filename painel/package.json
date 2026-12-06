@@ -1,0 +1,16 @@
+{
+  "name": "atelie-doce-presente-painel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Front-end do painel administrativo (/master). Servido pelo backend a partir de dist/.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copiar-publicos.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test --test-reporter=spec \"tests/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

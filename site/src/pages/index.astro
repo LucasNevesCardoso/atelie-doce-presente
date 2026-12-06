@@ -1,0 +1,248 @@
+---
+import Base from '../layouts/Base.astro';
+import site from '../data/site.json';
+import { svgCaixa, estiloFoto, nomeSemPeso, dims, type Produto, type Atlas } from '../scripts/arte';
+
+const { temporada, contato } = site;
+const atlas = site.atlas as Atlas | null;
+const produtos = site.produtos as Produto[];
+const destaques = produtos.filter((p) => p.destaque).sort((a, b) => a.destaque - b.destaque);
+const primeiro = destaques[0];
+const ocasioes = (temporada.ocasioes_ordem as string[]).filter((o) => produtos.some((p) => p.ocasioes.includes(o)));
+const linhas = [...new Set(produtos.map((p) => p.linha))].filter(Boolean);
+const temPreco = produtos.some((p) => p.preco);
+const fotosPendentes = produtos.some((p) => !p.foto);
+const reais = (v: number) => 'R$ ' + v.toFixed(2).replace('.', ',');
+const waFale = `https://wa.me/${contato.whatsapp}?text=${encodeURIComponent('Olá! Vim pelo site do Ateliê Doce Presente e queria tirar uma dúvida.')}`;
+const palavras = (t: string) => t.split(' ').map((w) => `<span class="pal">${w}</span>`).join(' ');
+const letras = (t: string) => t.split(' ').map((w) => `<span class="w">${[...w].map((l) => `<span class="l">${l}</span>`).join('')}</span>`).join(' ');
+const luzes = [[0.12, 0.2, 26, 0], [0.86, 0.17, 20, 1], [0.07, 0.62, 16, 2], [0.66, 0.13, 14, 3], [0.9, 0.6, 18, 4], [0.42, 0.24, 12, 5]];
+const dadosCliente = { produtos, contato: { whatsapp: contato.whatsapp }, atlas, enfeites: site.enfeites || [] };
+const foto = (p: Produto) => (p.foto && atlas ? estiloFoto(p.foto, atlas) : '');
+// largura do recorte no card: 52% da área para caixa; foto pode ir a 1,25× (dims)
+const largPk = (p: Produto) => (p.foto && atlas ? (52 * dims(p).pw).toFixed(1) + '%' : '52%');
+const icWhats = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5z"/><path d="M9 9.5c.3 1.9 2.2 3.9 4.5 4.6l1.2-1.1 1.8.8"/></svg>';
+const icSacola = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>';
+const icMais = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>';
+const tamMini = (p: Produto) => { const f = p.foto!, k = Math.min(80 / f.w, 76 / f.h); return `width:${(f.w * k).toFixed(1)}px;height:${(f.h * k).toFixed(1)}px`; };
+const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O presente'];
+---
+<Base titulo={`Ateliê Doce Presente · ${temporada.nome}`} descricao="Presentes de chocolate escolhidos, montados e embrulhados por uma revendedora autorizada Cacau Show. Monte seu pedido e fale comigo no WhatsApp." cor={primeiro.cor} preload={atlas?.src}>
+  <div id="intro" aria-hidden="true">
+    <div class="selo-wrap">
+      <div class="selo grande"><span>dp</span><i>✦</i></div>
+      <div class="nome it">Ateliê Doce Presente</div>
+      <div class="marca">revendedora autorizada <img src="/img/logo-cacau-show-claro.svg" alt="Cacau Show" width="138" height="23" /></div>
+    </div>
+    <div class="fita"></div>
+    <button id="pular" type="button">Pular</button>
+  </div>
+
+  <header id="nav">
+    <a class="marca-nav" href="#destaques" data-link-marca aria-label="Ateliê Doce Presente, início">
+      <span class="selo"><span>dp</span><i>✦</i></span><b>Doce Presente</b>
+    </a>
+    <nav class="links" aria-label="Seções">
+      <span class="hl" aria-hidden="true"></span>
+      <a href="#destaques" data-link="destaques">Destaques</a>
+      <a href="#por-dentro" data-link="por-dentro">Por dentro</a>
+      <a href="#catalogo" data-link="catalogo">Catálogo</a>
+      <a href="#cesta" data-link="cesta">Monte sua cesta</a>
+    </nav>
+    <div class="nav-dir">
+      <button id="cesta-chip" type="button" data-abrir-pedido data-alvo-voo aria-label="Abrir a lista do pedido"><Fragment set:html={icSacola} /><span class="badge" data-badge>0</span></button>
+      <a class="pilula" href={waFale} target="_blank" rel="noopener" aria-label="Fale conosco no WhatsApp"><Fragment set:html={icWhats} /><span class="t">Fale conosco</span></a>
+    </div>
+  </header>
+
+  <nav id="barra" aria-label="Atalhos">
+    <a href="#destaques" data-link="destaques">Destaques</a>
+    <a href="#catalogo" data-link="catalogo">Catálogo</a>
+    <a href="#cesta" data-link="cesta">Cesta</a>
+    <button class="ver-pedido" type="button" data-abrir-pedido data-alvo-voo aria-label="Abrir a lista do pedido"><Fragment set:html={icSacola} /><span class="t">Pedido</span> <span class="badge" data-badge>0</span></button>
+  </nav>
+
+  <main>
+    <section id="destaques" aria-roledescription="carrossel" aria-label="Destaques da temporada">
+      <div class="reveal"></div>
+      <div class="aneis"></div>
+      <div class="luzes" aria-hidden="true">
+        {luzes.map(([x, y, t, i]) => <span style={`left:${x * 100}%;top:${y * 100}%;--t:${t}px;--d:${7 + i * 0.9}s;--dl:${0.3 + i * 0.09}s`}>✦</span>)}
+      </div>
+      <div class="arc" aria-hidden="true"></div>
+      {temporada.prevista && <span class="prevista">{fotosPendentes ? 'Prévia · fotos pendentes' : 'Prévia'}</span>}
+      <div id="contador" aria-hidden="true">01<small>/{String(destaques.length).padStart(2, '0')}</small></div>
+      <button id="auto" type="button" aria-pressed="true" aria-label="Troca automática dos destaques"><span class="anel"></span>Auto</button>
+      <div class="hero-txt">
+        <p class="eyebrow">{temporada.eyebrow}</p>
+        <h1 id="titulo" class="disp" aria-live="polite" aria-label={primeiro.curto}><span class="camada" set:html={letras(primeiro.curto)} /></h1>
+        <p class="hero-info">{primeiro.peso ? `${primeiro.peso} · ` : ''}{primeiro.preco ? reais(primeiro.preco) : 'preço: consulte'}</p>
+        <div class="hero-acoes">
+          <button id="quero" class="pilula" type="button" data-sku={primeiro.sku}><Fragment set:html={icMais} />Quero este</button>
+          <button id="proximo" type="button" aria-label="Próximo destaque">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5" /></svg>
+          </button>
+        </div>
+      </div>
+      <span class="desce" aria-hidden="true">role ↓</span>
+    </section>
+
+    <section id="por-dentro" aria-label="Por dentro do presente" style={`--c:${primeiro.cor}`}>
+      <div class="pin-back" aria-hidden="true">
+        <div class="in-glow"></div>
+        <div class="in-num">01</div>
+        <div class="storm atras"></div>
+        <div class="in-dark"></div>
+      </div>
+      <div class="pin-front">
+        <div class="in-topo">
+          <p class="eyebrow">Por dentro do presente</p>
+          <h2 class="in-tit disp" aria-live="polite">Você escolhe</h2>
+          <p class="in-txt">Pelo site ou pelo WhatsApp. Se ficar em dúvida, eu ajudo.</p>
+          <button id="in-quero" class="pilula" type="button" tabindex="-1"><Fragment set:html={icMais} />Quero este</button>
+        </div>
+        <div id="inBar" aria-hidden="true"></div>
+        <ol class="in-passos">
+          {passosIn.map((t, i) => <li><button type="button" aria-current={i === 0 ? 'true' : 'false'}><b>{String(i + 1).padStart(2, '0')}</b><span>{t}</span></button></li>)}
+        </ol>
+        <div class="storm frente" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section id="catalogo">
+      <div class="cat-in">
+        <div class="cat-topo">
+          <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Catálogo')} /><span class="lin" set:html={palavras(`de ${temporada.nome.split(' ')[0]}`)} /></h2>
+          <p class="sec-legenda sobe">{temporada.prazo_texto}.{!temPreco && <span data-sem-preco> Os preços eu passo no WhatsApp.</span>}</p>
+        </div>
+        <div class="filtros" role="toolbar" aria-label="Filtrar o catálogo">
+          <button class="chip" type="button" data-filtro="todos:" aria-pressed="true">Todos</button>
+          {ocasioes.map((o) => <button class="chip" type="button" data-filtro={`ocasioes:${o}`} aria-pressed="false">{o}</button>)}
+          <span class="chip-sep" aria-hidden="true"></span>
+          {linhas.map((l) => <button class="chip" type="button" data-filtro={`linha:${l}`} aria-pressed="false">{l}</button>)}
+        </div>
+        <ul class="grade" role="list" style="list-style:none;padding:0">
+          {produtos.map((p, i) => (
+            <li class="card sobe" style={`--c:${p.cor};--dl:${(i % 4) * 80}ms`} data-sku={p.sku} data-ocasioes={p.ocasioes.join('|')} data-linha={p.linha}>
+              <div class="foto">
+                <span class="linha">{p.linha}</span>
+                {p.foto && atlas
+                  ? <div class="pk ft" style={`width:${largPk(p)}`}><span class="ft-img" role="img" aria-label={p.nome} style={foto(p)} /></div>
+                  : <div class="pk" set:html={svgCaixa(p)} />}
+              </div>
+              <div class="corpo">
+                <h3>{nomeSemPeso(p)}</h3>
+                <span class="peso">{p.peso || 'peso a confirmar'}</span>
+                <div class="rodape">
+                  <span class="preco">{p.preco ? reais(p.preco) : 'consulte'}<small>{p.preco ? 'preço do ateliê' : 'preço no WhatsApp'}</small></span>
+                  <button class="mais" type="button" data-sku={p.sku} aria-label={`Pôr ${p.nome} no pedido`}>
+                    <Fragment set:html={icMais} />
+                    <span class="qt">0</span>
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p class="vazio" hidden>Nada com esse filtro. Toque em “Todos”.</p>
+      </div>
+    </section>
+
+    <section id="cesta" aria-label="Monte sua cesta">
+      <div class="cesta-in">
+        <div class="cesta-topo">
+          <p class="eyebrow">Para presentear junto</p>
+          <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Monte sua')} /><span class="lin" set:html={palavras('cesta')} /></h2>
+          <p class="sec-legenda sobe">Escolha 3 presentes. Eu monto e embrulho junto, e você pede tudo numa mensagem.</p>
+        </div>
+        <div class="cesta-palco">
+          <div class="cesta-glow" aria-hidden="true"></div>
+          <div class="slots">
+            {[0, 1, 2].map((i) => (
+              <div class="slot">
+                <div class="slot-in"><img alt="" /></div>
+                <span class="slot-nome">lugar {i + 1}</span>
+                <button class="tirar" type="button" hidden aria-label="Tirar da cesta"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+              </div>
+            ))}
+          </div>
+          <div class="cesta-base" aria-hidden="true"><span class="cesta-fita"></span></div>
+          <p class="cesta-conta" aria-live="polite">0 de 3</p>
+          <p class="cesta-aviso" hidden>A cesta tem 3 lugares. Tire um no × para trocar.</p>
+        </div>
+        <div class="minis" role="group" aria-label="Escolha os presentes da cesta">
+          {produtos.map((p) => (
+            <button class="mini" type="button" data-sku={p.sku} aria-pressed="false" style={`--c:${p.cor}`}>
+              <span class="mini-caixa">{p.foto && atlas
+                ? <span class="mini-img ft-img" style={`${foto(p)};${tamMini(p)}`} />
+                : <span class="mini-img" set:html={svgCaixa(p)} />}</span>
+              <span class="mini-nome">{p.curto}</span>
+            </button>
+          ))}
+        </div>
+        <div class="cesta-acoes">
+          <a id="cesta-wa" class="pilula" href="#" target="_blank" rel="noopener" aria-disabled="true"><Fragment set:html={icWhats} />Pedir esta cesta pelo WhatsApp</a>
+          <button id="cesta-add" class="pilula contorno" type="button"><Fragment set:html={icSacola} />Pôr no pedido</button>
+        </div>
+        <p class="nota-cesta">Preço e disponibilidade: consulte no WhatsApp.</p>
+      </div>
+    </section>
+
+    <section id="como">
+      <div class="como-in">
+        <div>
+          <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Como')} /><span class="lin" set:html={palavras('pedir')} /></h2>
+          <p class="sec-legenda sobe">{temporada.chamada} Sem cadastro e sem pagar no site: o pedido vai para o meu WhatsApp.</p>
+        </div>
+        <ol class="passos">
+          <li class="sobe" style="--dl:0ms"><b>01</b><div><strong>Escolha</strong><span>Toque no + dos presentes ou monte uma cesta.</span></div></li>
+          <li class="sobe" style="--dl:80ms"><b>02</b><div><strong>Mande a lista</strong><span>“Pedir pelo WhatsApp” já leva os itens escritos.</span></div></li>
+          <li class="sobe" style="--dl:160ms"><b>03</b><div><strong>Eu confirmo</strong><span>Preço, prazo e entrega, tudo pela conversa.</span></div></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer id="rodape">
+    <div class="faixa" aria-hidden="true"></div>
+    <div class="rod-in">
+      <div>
+        <div class="rod-marca"><span class="selo"><span>dp</span><i>✦</i></span><div><b>Ateliê Doce Presente</b><span>presentes de chocolate montados à mão</span></div></div>
+        <div class="autorizada">revendedora autorizada <img src="/img/logo-cacau-show-claro.svg" alt="Cacau Show" width="138" height="23" loading="lazy" /></div>
+        <a class="pilula rod-cta" href={waFale} target="_blank" rel="noopener"><Fragment set:html={icWhats} />Fale conosco no WhatsApp</a>
+      </div>
+      <ul class="rod-notas">
+        <li>Preço, disponibilidade e prazo: consulte no WhatsApp.</li>
+        <li>Ingredientes e alergênicos: consulte o rótulo do produto.</li>
+        <li>Fotos, nomes e descrições dos produtos: site da marca Cacau Show.</li>
+        <li>Este site não pede nem guarda dados pessoais: o pedido vai direto para o WhatsApp.</li>
+        {temporada.prevista && <li>Prévia: lista de produtos de exemplo, a revendedora ainda vai confirmar.</li>}
+      </ul>
+    </div>
+  </footer>
+
+  <div id="pedido" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="ped-tit">
+    <div class="fundo"></div>
+    <div class="folha">
+      <header><h2 id="ped-tit" class="disp">Seu pedido</h2><button class="fechar" type="button" aria-label="Fechar"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13" /></svg></button></header>
+      <p class="vazio-ped">Ainda vazio. Toque no + de um presente.</p>
+      <ul class="itens"></ul>
+      <footer>
+        <fieldset class="entrega">
+          <legend>Entrega</legend>
+          <label><input type="radio" name="entrega" value="combinar" checked /><span>Combinar entrega</span></label>
+          <label><input type="radio" name="entrega" value="retirada" /><span>Vou retirar</span></label>
+        </fieldset>
+        <div class="resumo"></div>
+        <a id="enviar" class="pilula" href="#" target="_blank" rel="noopener" aria-disabled="true"><Fragment set:html={icWhats} />Pedir pelo WhatsApp</a>
+        <p class="nota">A mensagem abre pronta no WhatsApp; é só enviar.</p>
+        <p class="nota alerta nota-num" hidden>Prévia: o número da revendedora ainda não foi cadastrado; o WhatsApp vai pedir para escolher o contato.</p>
+      </footer>
+    </div>
+  </div>
+
+  <script type="application/json" id="dados" set:html={JSON.stringify(dadosCliente)} />
+  <script>
+    import '../scripts/main';
+  </script>
+</Base>

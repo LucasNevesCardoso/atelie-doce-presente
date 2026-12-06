@@ -1,0 +1,24 @@
+---
+import '../styles/global.css';
+interface Props { titulo: string; descricao: string; cor: string; preload?: string }
+const { titulo, descricao, cor, preload } = Astro.props;
+---
+<!doctype html>
+<html lang="pt-BR" style={`--flav:${cor}`}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{titulo}</title>
+    <meta name="description" content={descricao} />
+    <meta name="theme-color" content={cor} />
+    <meta name="robots" content="noindex" />
+    <link rel="preload" href="/fonts/fraunces-soft.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/outfit-400.woff2" as="font" type="font/woff2" crossorigin />
+    {preload && <link rel="preload" href={preload} as="image" type="image/webp" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <slot />
+  </body>
+</html>
