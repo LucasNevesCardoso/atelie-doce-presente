@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { cabecalhosComApi, lerBlocoGeral, origemDaApi } from '../scripts/cabecalhos.mjs';
+import { cabecalhosComApi, cabecalhosDoBuild, lerBlocoGeral, origemDaApi } from '../scripts/cabecalhos.mjs';
+// @ts-expect-error módulo .mjs sem tipos
+import { configPublicacao } from '../scripts/comum.mjs';
 
 const HEADERS = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
 const csp = (texto: string) => lerBlocoGeral(texto).get('content-security-policy') ?? '';
@@ -73,5 +75,40 @@ describe('cabecalhosComApi', () => {
 
   it('valor inválido derruba o build', () => {
     assert.throws(() => cabecalhosComApi(HEADERS, 'http://api.atelie.com.br'), /ADP_API_PRECOS/);
+  });
+});
+
+describe('cabecalhosDoBuild: noindex fora de produção (I-e)', () => {
+  const PRODUCAO = { ADP_INDEXAR: '1', ADP_SITE_URL: 'https://atelie.com.br' };
+  const robots = (texto: string) => lerBlocoGeral(texto).get('x-robots-tag');
+
+  it('public/_headers não traz X-Robots-Tag: quem decide é o build', () => {
+    assert.equal(robots(HEADERS), undefined);
+  });
+
+  it('sem ADP_INDEXAR=1, o site todo (imagens incluídas) sai com noindex', () => {
+    const novo = cabecalhosDoBuild(HEADERS, {});
+    assert.equal(robots(novo), 'noindex');
+    const [antes, depois] = [lerBlocoGeral(HEADERS), lerBlocoGeral(novo)];
+    for (const [nome, valor] of antes) assert.equal(depois.get(nome), valor, nome);
+    assert.equal(depois.size, antes.size + 1);
+  });
+
+  it('com ADP_INDEXAR=1 e ADP_SITE_URL, o arquivo fica igual (sem noindex)', () => {
+    assert.equal(cabecalhosDoBuild(HEADERS, PRODUCAO), HEADERS);
+  });
+
+  it('segue a mesma regra do noindex do HTML (configPublicacao)', () => {
+    for (const env of [{}, { ADP_INDEXAR: '1' }, { ADP_INDEXAR: 'sim', ADP_SITE_URL: 'https://atelie.com.br' }, { ADP_SITE_URL: 'https://atelie.com.br' }, PRODUCAO]) {
+      const indexa = configPublicacao(env).publicacao.indexar;
+      assert.equal(robots(cabecalhosDoBuild(HEADERS, env)), indexa ? undefined : 'noindex', JSON.stringify(env));
+    }
+  });
+
+  it('junta com a origem da API e não repete a linha', () => {
+    const novo = cabecalhosDoBuild(HEADERS, { ADP_API_PRECOS: 'https://api.atelie.com.br' });
+    assert.match(csp(novo), /connect-src 'self' https:\/\/api\.atelie\.com\.br;/);
+    assert.equal(robots(novo), 'noindex');
+    assert.equal(cabecalhosDoBuild(novo, {}).match(/^\s+X-Robots-Tag:/gm)?.length, 1);
   });
 });

@@ -1,8 +1,10 @@
-// Depois do astro build: põe a origem da API de preços (ADP_API_PRECOS) no connect-src de dist/_headers.
-// Sem a variável, o arquivo fica como está em public/_headers (só 'self').
+// Depois do astro build, ajusta dist/_headers:
+// - põe a origem da API de preços (ADP_API_PRECOS) no connect-src; sem a variável, fica só 'self';
+// - fora de produção (sem ADP_INDEXAR=1 e ADP_SITE_URL), acrescenta X-Robots-Tag: noindex no site todo.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { configPublicacao } from './comum.mjs';
 
 // As mesmas regras que o site usa para chamar a API (scripts/comum.mjs, configPublicacao): o connect-src
 // recebe exatamente a origem que o site vai chamar, e o que o site recusa o build também recusa aqui.
@@ -51,11 +53,28 @@ export function cabecalhosComApi(texto, valorApi) {
   return novo;
 }
 
+/**
+ * Fora de produção, o site todo (imagens incluídas, que não têm a meta noindex do HTML) sai com X-Robots-Tag: noindex.
+ * A regra é a mesma do HTML (configPublicacao): só ADP_INDEXAR=1 com ADP_SITE_URL indexa.
+ */
+function comNoindex(texto, env) {
+  if (configPublicacao(env).publicacao.indexar || lerBlocoGeral(texto).has('x-robots-tag')) return texto;
+  const novo = texto.replace(/^\/\*(\r?\n)/m, (_, nl) => `/*${nl}  X-Robots-Tag: noindex${nl}`);
+  if (novo === texto) throw new Error('_headers sem o bloco "/*"');
+  return novo;
+}
+
+/** O _headers do build: origem da API no connect-src e, fora de produção, noindex. */
+export function cabecalhosDoBuild(texto, env = process.env) {
+  return comNoindex(cabecalhosComApi(texto, env.ADP_API_PRECOS), env);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const arquivo = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist', '_headers');
   if (!existsSync(arquivo)) { console.error('ERRO: dist/_headers não existe (public/_headers some do build?)'); process.exit(1); }
-  const texto = cabecalhosComApi(readFileSync(arquivo, 'utf8'), process.env.ADP_API_PRECOS);
+  const texto = cabecalhosDoBuild(readFileSync(arquivo, 'utf8'));
   writeFileSync(arquivo, texto);
-  const csp = lerBlocoGeral(texto).get('content-security-policy') ?? '';
-  console.log(`cabecalhos: ${/connect-src ([^;]*)/.exec(csp)?.[1]}`);
+  const geral = lerBlocoGeral(texto);
+  const csp = geral.get('content-security-policy') ?? '';
+  console.log(`cabecalhos: connect-src ${/connect-src ([^;]*)/.exec(csp)?.[1]}; ${geral.has('x-robots-tag') ? 'noindex (fora de produção)' : 'indexável (produção)'}`);
 }
