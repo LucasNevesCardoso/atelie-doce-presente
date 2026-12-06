@@ -3,6 +3,7 @@ import type { Autenticacao } from '../aplicacao/autenticacao.ts';
 import { ErroImportacaoRecusada, type ServicoPrecos } from '../aplicacao/precos.ts';
 import { ErroCaptcha, ErroConcorrencia, ErroMuitasTentativas, ErroNaoAutenticado, ErroValidacao } from '../dominio/erros.ts';
 import { lerEstatico } from './estaticos.ts';
+import type { ProxyConfiavel } from './ip-cliente.ts';
 import { ErroHttp } from './requisicao.ts';
 import { CABECALHOS_PAINEL, CABECALHOS_SITE, enviar, enviarJson, enviarVazio, type Cabecalhos } from './respostas.ts';
 import { analiseParaJson, criarApiPainel } from './rotas-painel.ts';
@@ -15,6 +16,7 @@ export interface DependenciasServidor {
   readonly chaveSiteCaptcha: string | null;
   /** Endereço secreto do painel administrativo (PAINEL_ROTA). Fora dele, o painel não existe (404). */
   readonly painelRota: string;
+  readonly proxyConfiavel: ProxyConfiavel;
   readonly pastaPainel: string;
   readonly pastaSite: string | null;
   readonly origensPermitidas: readonly string[];

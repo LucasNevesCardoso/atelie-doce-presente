@@ -79,13 +79,19 @@ Com `BANCO=sqlite`, o backend usa um arquivo local em `dados/`. Serve para teste
   - Chaves no `.env`: `TURNSTILE_CHAVE_SITE` (pública) e `TURNSTILE_CHAVE_SECRETA`. Crie as duas em Cloudflare › Turnstile › Add widget, com o domínio do site.
   - As chaves de teste do `.env.example` aprovam sempre: servem só para uso local.
   - Com `COOKIE_SEGURO=true` (produção), o servidor não inicia sem captcha nem com as chaves de teste.
-- **Tentativas de login:** no máximo 5 a cada 15 minutos por IP, contando também as que chegam em paralelo.
-  - Atrás de um proxy (Cloudflare, Nginx), todos chegam com o IP do proxy e dividem o mesmo limite.
-  - Nesse caso, coloque o limite também no proxy.
+- **Tentativas de login:** no máximo 5 a cada 15 minutos por IP, contando também as que chegam em paralelo. Em IPv6, a conta é por rede /64: trocar o fim do endereço não zera o limite.
+  - **Atrás da Cloudflare**, use `PROXY_CONFIAVEL=cloudflare`. O servidor passa a usar o IP do cliente que a Cloudflare manda em `CF-Connecting-IP`, e assim um cliente não tranca o outro. O cabeçalho só vale quando a conexão vem de uma faixa publicada pela Cloudflare (lista em `src/http/ip-cliente.ts`) ou do próprio computador (Cloudflare Tunnel). Se a Cloudflare mudar as faixas, atualize a lista.
+    - Nesse modo, toda conexão do próprio computador conta como Tunnel. Não ponha outro proxy local (Nginx etc.) na frente do servidor junto com o Tunnel: quem passasse por esse proxy poderia escolher o próprio IP pelo cabeçalho.
+  - **Sem esse modo** (padrão), `CF-Connecting-IP` é ignorado, porque qualquer um poderia inventá-lo. Atrás de outro proxy (Nginx etc.), todos chegam com o IP do proxy e dividem o mesmo limite.
+  - **Feche a origem:** o servidor só deve aceitar conexões da Cloudflare (Tunnel, ou firewall liberando só as faixas dela). Senão, quem acha o IP do servidor pula o WAF.
+  - **Regra de taxa no WAF** (Cloudflare › Security › WAF › Rate limiting rules), como segunda trava:
+    - expressão: `(http.request.method eq "POST" and http.request.uri.path eq "<PAINEL_ROTA>/api/sessao")`. Troque `<PAINEL_ROTA>` pelo valor do `.env` só no painel da Cloudflare, nunca neste repositório;
+    - contar por IP; ação: bloquear;
+    - limite: poucas requisições por período (ex.: 5). Use o maior período e o maior tempo de bloqueio que o seu plano permitir; o plano gratuito tem opções limitadas, que aparecem na própria tela.
 - **Importação:** a confirmação só grava o que a prévia mostrou. Se algum preço mudou desde a prévia, o painel recusa (HTTP 409) e gera uma prévia nova.
 - **Planilha enviada:**
   - o leitor de `.xlsx` é linear, sem regex que volta atrás;
-  - limites de 5 MB descompactados, 10 mil linhas e 100 colunas.
+  - limites: até 2.000 linhas de produtos por importação (`MAXIMO_LINHAS`), 100 colunas e 5 MB descompactados.
 - **Produção:**
   - `COOKIE_SEGURO=true` (exige HTTPS);
   - um `ADMIN_USUARIO` que não seja `admin`;

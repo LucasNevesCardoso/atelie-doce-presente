@@ -2,10 +2,16 @@ import type { OutgoingHttpHeaders, ServerResponse } from 'node:http';
 
 export type Cabecalhos = OutgoingHttpHeaders;
 
-/** Valem para tudo que o servidor responde. */
+/**
+ * Valem para tudo que o servidor responde. Os mesmos valores estão em site/public/_headers (Cloudflare Pages);
+ * o teste "cabeçalhos de segurança do site" compara os dois.
+ * HSTS sem preload: o preload é difícil de desfazer e depende de aprovação.
+ */
 export const CABECALHOS_BASE: Cabecalhos = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
 };
 
@@ -26,10 +32,15 @@ export const CABECALHOS_PAINEL: Cabecalhos = {
   'Cache-Control': 'no-store',
 };
 
-/** Site público: ninguém o coloca dentro de um iframe de outro domínio. */
+/**
+ * Site público: só scripts do próprio site (sem eval nem script em linha), imagens data: para o atlas e a arte,
+ * estilo em linha (atributos style do Astro), nenhum iframe. A API de preços é da mesma origem quando o backend serve o site.
+ */
 export const CABECALHOS_SITE: Cabecalhos = {
-  'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
-  'X-Frame-Options': 'SAMEORIGIN',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
+    "connect-src 'self'; worker-src 'none'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+  'X-Frame-Options': 'DENY',
 };
 
 export function enviar(res: ServerResponse, status: number, corpo: string | Buffer, tipo: string, extras: Cabecalhos = {}): void {

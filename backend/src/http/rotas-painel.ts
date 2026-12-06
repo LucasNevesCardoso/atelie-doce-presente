@@ -4,7 +4,8 @@ import type { AnaliseImportacao } from '../aplicacao/analisar-importacao.ts';
 import { ACAO_LOGIN, type Autenticacao } from '../aplicacao/autenticacao.ts';
 import type { Administrador } from '../aplicacao/portas.ts';
 import type { ServicoPrecos } from '../aplicacao/precos.ts';
-import { ErroHttp, ipDe, lerCookies, lerJson, mesmaOrigem, textoDoCampo } from './requisicao.ts';
+import { ipDoCliente, type ProxyConfiavel } from './ip-cliente.ts';
+import { ErroHttp, lerCookies, lerJson, mesmaOrigem, textoDoCampo } from './requisicao.ts';
 import { CABECALHOS_PAINEL, enviar, enviarJson, enviarVazio } from './respostas.ts';
 
 export const COOKIE_SESSAO = 'adp_sessao';
@@ -22,6 +23,8 @@ export interface OpcoesPainel {
   readonly sessaoHoras: number;
   /** Chave pública do Turnstile para o painel desenhar o captcha; null = sem captcha. */
   readonly chaveSiteCaptcha: string | null;
+  /** Proxy na frente do servidor em que se pode confiar para saber o IP do cliente (PROXY_CONFIAVEL). */
+  readonly proxyConfiavel: ProxyConfiavel;
 }
 
 interface Pedido {
@@ -56,7 +59,7 @@ export function criarApiPainel(op: OpcoesPainel) {
         const sessao = await autenticacao.entrar({
           usuario: textoDoCampo(corpo, 'usuario'),
           senha: textoDoCampo(corpo, 'senha'),
-          origem: ipDe(req),
+          origem: ipDoCliente(req.socket.remoteAddress, req.headers, op.proxyConfiavel),
           captcha: textoDoCampo(corpo, 'captcha'),
         });
         json(res, 200, { usuario: sessao.administrador.usuario }, {

@@ -7,7 +7,7 @@
     "assets": "node scripts/sincronizar-assets.mjs",
     "dados": "node scripts/gerar-dados.mjs",
     "dev": "npm run dados && astro dev",
-    "build": "npm run dados && astro build && node scripts/checar.mjs",
+    "build": "npm run dados && astro build && node scripts/cabecalhos.mjs && node scripts/checar.mjs",
     "preview": "astro preview",
     "test": "node --test --test-reporter=spec \"tests/**/*.test.ts\""
   },
