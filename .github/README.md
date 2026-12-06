@@ -33,7 +33,7 @@ O endereço do painel administrativo é definido em `PAINEL_ROTA` no `backend/.e
 node -e "console.log('/'+require('crypto').randomBytes(24).toString('base64url'))"
 ```
 
-e grave a saída em `PAINEL_ROTA=` no `.env`, sem copiá-la para nenhum outro lugar. O painel abre no endereço do servidor seguido desse valor e de `/`.
+e grave a saída em `PAINEL_ROTA=` no `.env`, sem copiá-la para nenhum outro lugar. Se o servidor recusar o valor (raro: por exemplo, quando ele começa com `api` ou não tem dígito), gere outro. O painel abre no endereço do servidor seguido desse valor e de `/`.
 
 Credenciais (senha e endereço do painel, chave do banco) ficam só no `.env`, que nunca entra no repositório.
 
