@@ -1,11 +1,11 @@
 // Traz para o repositório só as imagens que o site usa, com o registro de origem de cada uma.
-// Origem: ../conteudo/fotos/oficiais/ (fora do git). Destino: src/assets/produtos/ e src/assets/texturas/.
+// Origem: ../conteudo/fotos/oficiais/ (fora do git). Destino: src/assets/produtos/, src/assets/texturas/ e src/assets/cesta/.
 // Cópia byte a byte (sem retoque). Só entra arquivo registrado em fontes.md.
 // Uso: npm run assets (rode quando a temporada ou as fotos mudarem e faça commit do resultado).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TEXTURAS, lerCsv, lerTexto } from './comum.mjs';
+import { arquivosDeArte, lerCsv, lerTexto } from './comum.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGEM = resolve(SITE, '..', 'conteudo', 'fotos', 'oficiais');
@@ -35,13 +35,12 @@ for (const f of fotos) {
   if (!existsSync(join(ORIGEM, f))) { avisos.push(`registrada mas sem arquivo: ${f}`); continue; }
   copiar.push({ de: join(ORIGEM, f), para: join(ASSETS, 'produtos', f), chave: f });
 }
-for (const n of TEXTURAS) {
-  const f = `texturas/${n}.png`;
+for (const f of arquivosDeArte()) {
   if (linhaDe.has(f) && existsSync(join(ORIGEM, f))) copiar.push({ de: join(ORIGEM, f), para: join(ASSETS, f), chave: f });
-  else avisos.push(`textura sem arquivo ou registro: ${f}`);
+  else avisos.push(`sem arquivo ou registro: ${f}`);
 }
 
-// Limpa o que saiu do catálogo (só imagens dentro de src/assets/produtos e src/assets/texturas).
+// Limpa o que saiu do catálogo (só imagens dentro de src/assets/produtos, texturas e cesta).
 const manter = new Set(copiar.map((c) => resolve(c.para)));
 function limpar(d) {
   if (!existsSync(d)) return;
@@ -51,8 +50,7 @@ function limpar(d) {
     else if (/\.(png|jpe?g|webp)$/i.test(n) && !manter.has(resolve(p))) { rmSync(p); console.log('removida:', relative(SITE, p)); }
   }
 }
-limpar(join(ASSETS, 'produtos'));
-limpar(join(ASSETS, 'texturas'));
+for (const d of ['produtos', 'texturas', 'cesta']) limpar(join(ASSETS, d));
 
 let bytes = 0;
 for (const c of copiar) {

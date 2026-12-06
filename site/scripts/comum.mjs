@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 
 // Enfeites da "tempestade": texturas registradas (desenho próprio do Criador, nunca produto).
 export const TEXTURAS = ['amendoa-de-cacau-a', 'amendoa-de-cacau-b', 'avela', 'raspas-de-chocolate', 'estrela-dourada-a', 'estrela-dourada-b'];
+// Camadas da cesta de "Monte sua cesta" (arte do Criador, 1600x1200, alinhadas): os presentes ficam entre as duas.
+export const CESTA = ['cesta-fundo', 'cesta-frente'];
+/** Arquivos de arte (fora do catálogo) que o site usa, relativos a conteudo/fotos/oficiais/ e a src/assets/. */
+export const arquivosDeArte = () => [...TEXTURAS.map((n) => `texturas/${n}.png`), ...CESTA.map((n) => `cesta/${n}.png`)];
 
 export const lerTexto = (p) => readFileSync(p, 'utf8').replace(/^﻿/, '');
 

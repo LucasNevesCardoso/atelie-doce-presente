@@ -4,7 +4,6 @@ import { iniciarPedido } from './pedido';
 import { iniciarCatalogo, mostrarPrecosNoCatalogo } from './catalogo';
 import { aplicarPrecos, buscarPrecos, EVENTO_PRECOS } from './preco';
 import { iniciarPorDentro, type Enfeite } from './pordentro';
-import { iniciarCesta } from './cesta';
 
 interface Dados { produtos: Produto[]; contato: { whatsapp: string }; atlas: Atlas | null; enfeites: Enfeite[]; apiPrecos: string }
 const dados: Dados = JSON.parse(document.getElementById('dados')!.textContent!);
@@ -100,10 +99,11 @@ const porDentro = iniciarPorDentro({
   atlas: dados.atlas,
   enfeites: dados.enfeites || [],
 });
-atlasP.then(() => {
+// a cesta (com o GSAP) carrega à parte, fora do pacote inicial
+Promise.all([atlasP, import('./cesta')]).then(([, { iniciarCesta }]) => {
   iniciarCesta({
     produtos: dados.produtos, arte, pedido, whatsapp: dados.contato.whatsapp,
-    inicial: () => { const i = destaques.indexOf(atual); return [0, 1, 2].map((k) => destaques[(i + k) % destaques.length]); },
+    inicial: (n) => { const i = destaques.indexOf(atual); return Array.from({ length: n }, (_, k) => destaques[(i + k) % destaques.length]); },
   });
 });
 

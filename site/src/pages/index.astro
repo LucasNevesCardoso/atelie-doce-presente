@@ -1,9 +1,13 @@
 ---
+import { getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import site from '../data/site.json';
 import { svgCaixa, estiloFoto, nomeSemPeso, dims, type Produto, type Atlas } from '../scripts/arte';
 import { jsonParaScript, letras, palavras } from '../scripts/html';
 import { rotuloPedido } from '../scripts/sessao';
+import { MAX_CESTA, ARTE, RECORTE, camadaNoRecorte } from '../scripts/cesta-arranjo';
+import cestaFundo from '../assets/cesta/cesta-fundo.png';
+import cestaFrente from '../assets/cesta/cesta-frente.png';
 
 const { temporada, contato } = site;
 const atlas = site.atlas as Atlas | null;
@@ -26,6 +30,9 @@ const icSacola = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const icMais = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>';
 const tamMini = (p: Produto) => { const f = p.foto!, k = Math.min(80 / f.w, 76 / f.h); return `width:${(f.w * k).toFixed(1)}px;height:${(f.h * k).toFixed(1)}px`; };
 const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O presente'];
+// camadas da cesta em WebP com alfa, no tamanho de exibição (.cesta-palco tem até 600 px no desktop: 2x)
+const [cestaAtras, cestaNaFrente] = await Promise.all([cestaFundo, cestaFrente].map((src) => getImage({ src, width: 1200, format: 'webp', quality: 80 })));
+const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join(';');
 ---
 <Base titulo={`Ateliê Doce Presente · ${temporada.nome}`} descricao="Presentes de chocolate escolhidos, montados e embrulhados por uma revendedora autorizada Cacau Show. Monte seu pedido e fale comigo no WhatsApp." cor={primeiro.cor} preload={atlas?.src}>
   <div id="intro" aria-hidden="true">
@@ -153,22 +160,17 @@ const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O present
         <div class="cesta-topo">
           <p class="eyebrow">Para presentear junto</p>
           <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Monte sua')} /><span class="lin" set:html={palavras('cesta')} /></h2>
-          <p class="sec-legenda sobe">Escolha 3 presentes. Eu monto e embrulho junto, e você pede tudo numa mensagem.</p>
+          <p class="sec-legenda sobe">Escolha até {MAX_CESTA} presentes. Eu monto e embrulho junto, e você pede tudo numa mensagem.</p>
         </div>
         <div class="cesta-palco">
           <div class="cesta-glow" aria-hidden="true"></div>
-          <div class="slots">
-            {[0, 1, 2].map((i) => (
-              <div class="slot">
-                <div class="slot-in"><img alt="" /></div>
-                <span class="slot-nome">lugar {i + 1}</span>
-                <button class="tirar" type="button" hidden aria-label="Tirar da cesta"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
-              </div>
-            ))}
+          <div class="cena" aria-hidden="true" style={`aspect-ratio:${RECORTE.w}/${RECORTE.h}`}>
+            <img class="camada" src={cestaAtras.src} alt="" width={ARTE.w} height={ARTE.h} loading="lazy" decoding="async" style={camada} />
+            <img class="camada frente" src={cestaNaFrente.src} alt="" width={ARTE.w} height={ARTE.h} loading="lazy" decoding="async" style={camada} />
           </div>
-          <div class="cesta-base" aria-hidden="true"><span class="cesta-fita"></span></div>
-          <p class="cesta-conta" aria-live="polite">0 de 3</p>
-          <p class="cesta-aviso" hidden>A cesta tem 3 lugares. Tire um no × para trocar.</p>
+          <p class="cesta-conta" aria-live="polite">0 de {MAX_CESTA}</p>
+          <ul class="cesta-nomes" aria-label="Presentes na cesta"></ul>
+          <p class="cesta-aviso" role="status"></p>
         </div>
         <div class="minis" role="group" aria-label="Escolha os presentes da cesta">
           {produtos.map((p) => (

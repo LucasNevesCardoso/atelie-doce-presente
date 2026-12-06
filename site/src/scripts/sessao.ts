@@ -22,16 +22,16 @@ export function lerPedidoSalvo(raw: string | null, skus: Catalogo): Map<string, 
   return itens;
 }
 
-/** Cesta salva: até `lugares` SKUs do catálogo, sem repetir; o resto vira lugar vazio. */
-export function lerCestaSalva(raw: string | null, skus: Catalogo, lugares = 3): (string | null)[] {
+/** Cesta salva: até `limite` SKUs do catálogo, na ordem, sem repetir; o que não for SKU conhecido é descartado. */
+export function lerCestaSalva(raw: string | null, skus: Catalogo, limite: number): string[] {
   const lista = lerJson(raw);
+  if (!Array.isArray(lista)) return [];
   const usados = new Set<string>();
-  return Array.from({ length: lugares }, (_, i) => {
-    const sku = Array.isArray(lista) ? lista[i] : null;
-    if (typeof sku !== 'string' || !skus.has(sku) || usados.has(sku)) return null;
-    usados.add(sku);
-    return sku;
-  });
+  for (const sku of lista) {
+    if (usados.size >= limite) break;
+    if (typeof sku === 'string' && skus.has(sku)) usados.add(sku);
+  }
+  return [...usados];
 }
 
 /** Nome acessível dos botões que abrem o pedido: começa pelo texto visível ("Pedido") e traz o número do selo. */

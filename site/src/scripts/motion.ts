@@ -1,4 +1,4 @@
-// Curvas e tween próprios (valores da spec de motion; ~1 KB, sem GSAP na prévia 1).
+// Curvas e tween próprios (valores da spec de motion; ~1 KB). O GSAP entra só na cesta (cesta.ts).
 export const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
