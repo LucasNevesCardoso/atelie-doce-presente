@@ -4,6 +4,7 @@
   "type": "module",
   "version": "0.1.0",
   "scripts": {
+    "assets": "node scripts/sincronizar-assets.mjs",
     "dados": "node scripts/gerar-dados.mjs",
     "dev": "npm run dados && astro dev",
     "build": "npm run dados && astro build && node scripts/checar.mjs",

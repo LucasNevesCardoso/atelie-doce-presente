@@ -23,8 +23,11 @@ dist/
 logs/
 *.log
 
-# documentos internos e arquivos grandes do site
+# documentos internos, relatórios de QA (achados de segurança) e arquivos gerados no build
 /site/BRIEF.md
 /site/PLANO.md
 /site/referencias/
 /site/capturas/
+/site/qa/
+/site/public/assets/gerado/
+/site/src/data/site.json

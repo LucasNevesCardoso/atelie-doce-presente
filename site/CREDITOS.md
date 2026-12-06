@@ -9,7 +9,7 @@ Conferido em 05/12/2026.
 | astro | 7.4 | MIT | build do site estático |
 | three | 0.187 | MIT | caixas 3D do hero (`src/scripts/hero-gl.ts`), carregado sob demanda |
 | lenis | 1.3 | MIT | rolagem suave no desktop com mouse |
-| sharp | 0.35 (dev) | Apache-2.0 | monta o atlas public/img/fotos.webp no build |
+| sharp | 0.35 (dev) | Apache-2.0 | monta o atlas public/assets/gerado/fotos.webp no build |
 
 GSAP não foi usado: seção fixada, flip, tempestade e caixa viajante são código próprio (motion.ts, pordentro.ts, hero.ts).
 
@@ -19,7 +19,7 @@ Fraunces (títulos; subset latin, SOFT 100, opsz 144), Outfit 400/700 (texto), I
 
 ## Marca
 
-- Logo Cacau Show: `public/img/logo-cacau-show-claro.svg` = cópia byte a byte de `conteudo/marca-oficial/logo-original-site.svg` (origem e data em `conteudo/marca-oficial/LEIA-ME.md`). Sem alteração, só sobre fundo escuro.
+- Logo Cacau Show: `public/assets/marca/logo-cacau-show-claro.svg` = cópia byte a byte de `conteudo/marca-oficial/logo-original-site.svg` (origem e data em `conteudo/marca-oficial/LEIA-ME.md`). Sem alteração, só sobre fundo escuro.
 - Selo "dp" e assinatura: identidade própria do Ateliê Doce Presente (`conteudo/identidade-proposta/`).
 - Nomes e pesos dos produtos da prévia: vitrine de Natal do site da marca, captura de 05/12/2026 (`conteudo/referencias-visuais/cacaushow-site-natal-2026.png`). Lista de exemplo até a revendedora confirmar.
 
@@ -30,7 +30,7 @@ Fraunces (títulos; subset latin, SOFT 100, opsz 144), Outfit 400/700 (texto), I
 
 ## Fotos e textos de produto
 
-- Fotos: recortes das fotos oficiais da página de cada produto no site da marca, registradas em `conteudo/fotos/oficiais/fontes.md` (o build só usa foto registrada). Recorte de fundo pelo Criador Cacau, sem alterar a embalagem. Resolução nativa 490–1000 px.
+- Fotos: recortes das fotos oficiais da página de cada produto no site da marca, registradas em `conteudo/fotos/oficiais/fontes.md` e copiadas com o registro para `src/assets/` (`src/assets/FONTES.md`; o build só usa foto registrada). Recorte de fundo pelo Criador Cacau, sem alterar a embalagem. Resolução nativa 490–1000 px.
 - Nomes, pesos e descrições: copiados da mesma página (`conteudo/fotos/oficiais/produtos.csv`), sem texto inventado. Ingredientes e alergênicos: "consulte o rótulo".
 - Texturas da tempestade (amêndoa, avelã, raspas, estrelas): desenho vetorial próprio do Criador Cacau; não são IA e não representam produto.
 

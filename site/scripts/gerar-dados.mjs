@@ -1,36 +1,16 @@
 // Junta catálogo da temporada + preços aprovados + contato → src/data/site.json
-// Regras: preço só de ../dados/precos-aprovados.csv vigente; foto só se registrada em fontes.md.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+// Regras: preço só de ../dados/precos-aprovados.csv vigente; foto só se registrada em src/assets/FONTES.md.
+// Imagens: src/assets/produtos/ e src/assets/texturas/ (copiadas por `npm run assets`).
+import { writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { TEXTURAS, lerCsv as csv, lerTexto as ler, arquivosRegistrados } from './comum.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OP = resolve(SITE, '..');
-const ler = (p) => readFileSync(p, 'utf8').replace(/^﻿/, '');
-
-function csv(texto) {
-  const linhas = [];
-  let campo = '', linha = [], aspas = false;
-  for (let i = 0; i < texto.length; i++) {
-    const c = texto[i];
-    if (aspas) {
-      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
-      else if (c === '"') aspas = false;
-      else campo += c;
-    } else if (c === '"') aspas = true;
-    else if (c === ',') { linha.push(campo); campo = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && texto[i + 1] === '\n') i++;
-      linha.push(campo); campo = '';
-      if (linha.some((x) => x.trim() !== '')) linhas.push(linha);
-      linha = [];
-    } else campo += c;
-  }
-  if (campo !== '' || linha.length) { linha.push(campo); if (linha.some((x) => x.trim())) linhas.push(linha); }
-  const [cab, ...resto] = linhas;
-  return resto.map((l) => Object.fromEntries(cab.map((k, i) => [k.trim(), (l[i] ?? '').trim()])));
-}
+const ASSETS = join(SITE, 'src', 'assets');
+const arquivoAsset = (f) => (f.startsWith('texturas/') ? join(ASSETS, f) : join(ASSETS, 'produtos', f));
 
 function data(s) {
   if (!s) return null;
@@ -56,31 +36,27 @@ function precos() {
   return m;
 }
 
+// Contato: ../dados/contato.md (operação local) ou variáveis ADP_WHATSAPP / ADP_HORARIO / ADP_INSTAGRAM (build na nuvem).
 function contato() {
   const p = join(OP, 'dados', 'contato.md');
   const t = existsSync(p) ? ler(p) : '';
-  const pega = (rotulo) => {
+  const pega = (rotulo, env) => {
     const l = t.split(/\r?\n/).find((x) => x.toLowerCase().includes(rotulo));
-    return l ? l.split(':').slice(1).join(':').trim() : '';
+    const v = l ? l.split(':').slice(1).join(':').trim() : '';
+    return v || (process.env[env] ?? '').trim();
   };
-  const whats = pega('whatsapp').replace(/\D/g, '');
+  const whats = pega('whatsapp', 'ADP_WHATSAPP').replace(/\D/g, '');
   return {
     whatsapp: /^55\d{10,11}$/.test(whats) ? whats : '',
-    horario: pega('horário'),
-    instagram: pega('instagram').replace(/^@/, ''),
+    horario: pega('horário', 'ADP_HORARIO'),
+    instagram: pega('instagram', 'ADP_INSTAGRAM').replace(/^@/, ''),
   };
 }
 
-// Fotos registradas em fontes.md (coluna "arquivo").
+// Fotos registradas em src/assets/FONTES.md (coluna "arquivo").
 function fotosRegistradas() {
-  const p = join(OP, 'conteudo', 'fotos', 'oficiais', 'fontes.md');
-  if (!existsSync(p)) return new Set();
-  const s = new Set();
-  for (const l of ler(p).split(/\r?\n/)) {
-    const cel = l.split('|').map((x) => x.trim()).filter(Boolean);
-    if (cel.length >= 3 && !/^-+$/.test(cel[0]) && cel[0] !== 'arquivo') s.add(cel[0].replace(/`/g, ''));
-  }
-  return s;
+  const p = join(ASSETS, 'FONTES.md');
+  return existsSync(p) ? arquivosRegistrados(ler(p)) : new Set();
 }
 
 const ativa = JSON.parse(ler(join(SITE, 'dados', 'temporada.json'))).ativa;
@@ -97,9 +73,9 @@ const produtos = csv(ler(join(SITE, 'dados', temporada.catalogo))).map((r) => {
   const preco = tabela.get(r.sku) ?? null;
   let foto = null;
   if (r.foto) {
-    const origem = join(OP, 'conteudo', 'fotos', 'oficiais', r.foto);
+    const origem = arquivoAsset(r.foto);
     if (existsSync(origem) && registrada(r.foto)) foto = r.foto;
-    else avisos.push(`foto ignorada (sem arquivo ou sem registro em fontes.md): ${r.foto}`);
+    else avisos.push(`foto ignorada (sem arquivo em src/assets ou sem registro em FONTES.md; rode npm run assets): ${r.foto}`);
   }
   return {
     sku: r.sku,
@@ -119,23 +95,21 @@ const produtos = csv(ler(join(SITE, 'dados', temporada.catalogo))).map((r) => {
 // Atlas: todas as fotos num único WebP (o site do OpenBot aceita só 20 arquivos).
 // Cada recorte cabe em CELxCEL px; posição de cada um vai para site.json (foto: {x,y,w,h}).
 const CEL = 560, CEL2 = 400, LARG = 2048, PAD = 4; // hero 560 px; catálogo 400 px
-const ATLAS = join(SITE, 'public', 'img', 'fotos.webp');
+const ATLAS = join(SITE, 'public', 'assets', 'gerado', 'fotos.webp'); // gerado no build, fora do git
 let atlas = null;
 const comFoto = produtos.filter((p) => p.foto);
-// Enfeites da "tempestade": texturas registradas em fontes.md (desenho próprio do Criador, nunca produto).
-const TEX = ['amendoa-de-cacau-a', 'amendoa-de-cacau-b', 'avela', 'raspas-de-chocolate', 'estrela-dourada-a', 'estrela-dourada-b']
-  .map((n) => `texturas/${n}.png`).filter((f) => existsSync(join(OP, 'conteudo', 'fotos', 'oficiais', f)) && registrada(f));
+const TEX = TEXTURAS.map((n) => `texturas/${n}.png`).filter((f) => existsSync(arquivoAsset(f)) && registrada(f));
 const enfeites = [];
 if (comFoto.length || TEX.length) {
   const { default: sharp } = await import('sharp');
   const pecas = [];
   for (const p of comFoto) {
-    const buf = await sharp(join(OP, 'conteudo', 'fotos', 'oficiais', p.foto)).ensureAlpha().trim({ threshold: 1 })
+    const buf = await sharp(arquivoAsset(p.foto)).ensureAlpha().trim({ threshold: 1 })
       .resize(p.destaque ? CEL : CEL2, p.destaque ? CEL : CEL2, { fit: 'inside', withoutEnlargement: true }).png().toBuffer({ resolveWithObject: true });
     pecas.push({ p, buf: buf.data, w: buf.info.width, h: buf.info.height });
   }
   for (const f of TEX) {
-    const buf = await sharp(join(OP, 'conteudo', 'fotos', 'oficiais', f)).ensureAlpha().trim({ threshold: 1 })
+    const buf = await sharp(arquivoAsset(f)).ensureAlpha().trim({ threshold: 1 })
       .resize(120, 120, { fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
     const e = { nome: basename(f, '.png') };
     enfeites.push(e);
@@ -153,7 +127,7 @@ if (comFoto.length || TEX.length) {
   mkdirSync(dirname(ATLAS), { recursive: true });
   writeFileSync(ATLAS, img);
   const v = createHash('sha1').update(img).digest('hex').slice(0, 8);
-  atlas = { src: `/img/fotos.webp?v=${v}`, w: W, h: H };
+  atlas = { src: `/assets/gerado/fotos.webp?v=${v}`, w: W, h: H };
   for (const k of pecas) {
     if (k.p) k.p.foto = { x: k.x, y: k.y, w: k.w, h: k.h, arquivo: k.p.foto };
     else Object.assign(k.e, { x: k.x, y: k.y, w: k.w, h: k.h });
@@ -162,7 +136,7 @@ if (comFoto.length || TEX.length) {
 } else if (existsSync(ATLAS)) rmSync(ATLAS);
 
 const c = contato();
-if (!c.whatsapp) avisos.push('WhatsApp vazio em dados/contato.md: botão abre o WhatsApp para escolher o contato');
+if (!c.whatsapp) avisos.push('WhatsApp vazio (../dados/contato.md ou ADP_WHATSAPP): botão abre o WhatsApp para escolher o contato');
 if (!tabela.size) avisos.push('precos-aprovados.csv sem preço vigente: tudo "consulte"');
 
 const out = { gerado_em: new Date().toISOString(), teste_fotos: TESTE, temporada, contato: c, atlas, enfeites, produtos };

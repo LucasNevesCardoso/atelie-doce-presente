@@ -1,0 +1,69 @@
+// Estrutura de imagens: nada solto, toda foto do catálogo no repositório e registrada.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+// @ts-expect-error módulo .mjs sem tipos
+import { TEXTURAS, arquivosRegistrados, lerCsv, lerTexto } from '../scripts/comum.mjs';
+
+const SITE = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const IMAGEM = /\.(png|jpe?g|webp|gif|svg|avif|ico)$/i;
+
+function arquivos(d: string): string[] {
+  if (!existsSync(d)) return [];
+  return readdirSync(d).flatMap((n) => {
+    const p = join(d, n);
+    return statSync(p).isDirectory() ? arquivos(p) : [p];
+  });
+}
+
+describe('imagens nunca soltas', () => {
+  it('toda imagem de public/ fica em public/assets/<pasta>/', () => {
+    const soltas = arquivos(join(SITE, 'public'))
+      .filter((p) => IMAGEM.test(p))
+      .map((p) => relative(join(SITE, 'public'), p).split(sep).join('/'))
+      .filter((r) => !/^assets\/(marca|posts|gerado)\//.test(r));
+    assert.deepEqual(soltas, []);
+  });
+
+  it('toda imagem de src/ fica em src/assets/produtos ou src/assets/texturas', () => {
+    const soltas = arquivos(join(SITE, 'src'))
+      .filter((p) => IMAGEM.test(p))
+      .map((p) => relative(join(SITE, 'src'), p).split(sep).join('/'))
+      .filter((r) => !/^assets\/(produtos|texturas)\//.test(r));
+    assert.deepEqual(soltas, []);
+  });
+});
+
+describe('fotos do catálogo', () => {
+  const ativa = JSON.parse(lerTexto(join(SITE, 'dados', 'temporada.json'))).ativa;
+  const temporada = JSON.parse(lerTexto(join(SITE, 'dados', 'temporadas', `${ativa}.json`)));
+  const fotos: string[] = lerCsv(lerTexto(join(SITE, 'dados', temporada.catalogo))).map((r: { foto: string }) => r.foto).filter(Boolean);
+  const registro: Set<string> = arquivosRegistrados(readFileSync(join(SITE, 'src', 'assets', 'FONTES.md'), 'utf8'));
+
+  it('cada foto da temporada está em src/assets/produtos e registrada em FONTES.md', () => {
+    assert.ok(fotos.length > 0);
+    for (const f of fotos) {
+      assert.ok(existsSync(join(SITE, 'src', 'assets', 'produtos', f)), `sem arquivo: ${f}`);
+      assert.ok(registro.has(f), `sem registro: ${f}`);
+    }
+  });
+
+  it('cada textura está em src/assets/texturas e registrada', () => {
+    for (const n of TEXTURAS as string[]) {
+      const f = `texturas/${n}.png`;
+      assert.ok(existsSync(join(SITE, 'src', 'assets', f)), `sem arquivo: ${f}`);
+      assert.ok(registro.has(f), `sem registro: ${f}`);
+    }
+  });
+
+  it('nenhuma imagem em src/assets fica sem registro', () => {
+    const semRegistro = arquivos(join(SITE, 'src', 'assets'))
+      .filter((p) => IMAGEM.test(p))
+      .map((p) => relative(join(SITE, 'src', 'assets'), p).split(sep).join('/'))
+      .map((r) => r.replace(/^produtos\//, ''))
+      .filter((r) => !registro.has(r));
+    assert.deepEqual(semRegistro, []);
+  });
+});
