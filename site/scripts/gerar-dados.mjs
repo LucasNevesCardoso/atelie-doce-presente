@@ -5,7 +5,7 @@ import { writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { TEXTURAS, lerCsv as csv, lerTexto as ler, arquivosRegistrados } from './comum.mjs';
+import { TEXTURAS, lerCsv as csv, lerTexto as ler, arquivosRegistrados, configPublicacao } from './comum.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OP = resolve(SITE, '..');
@@ -67,6 +67,10 @@ const avisos = [];
 // Só para conferir o layout no computador: aceita foto sem registro. O checar.mjs reprova esse build.
 const TESTE = process.env.ADP_FOTOS_TESTE === '1';
 if (TESTE) avisos.push('MODO TESTE DE FOTOS: fotos sem registro aceitas. NÃO PUBLICAR este build.');
+// Publicação (canonical, Open Graph, noindex, API de preços): variáveis de build, ver comum.mjs.
+const { publicacao, erros: errosPub, avisos: avisosPub } = configPublicacao(process.env);
+if (errosPub.length) { for (const e of errosPub) console.error('ERRO:', e); process.exit(1); }
+avisos.push(...avisosPub);
 const registrada = (f) => registradas.has(f) || registradas.has(basename(f)) || TESTE;
 
 const produtos = csv(ler(join(SITE, 'dados', temporada.catalogo))).map((r) => {
@@ -139,7 +143,7 @@ const c = contato();
 if (!c.whatsapp) avisos.push('WhatsApp vazio (../dados/contato.md ou ADP_WHATSAPP): botão abre o WhatsApp para escolher o contato');
 if (!tabela.size) avisos.push('precos-aprovados.csv sem preço vigente: tudo "consulte"');
 
-const out = { gerado_em: new Date().toISOString(), teste_fotos: TESTE, temporada, contato: c, atlas, enfeites, produtos };
+const out = { gerado_em: new Date().toISOString(), teste_fotos: TESTE, publicacao, temporada, contato: c, atlas, enfeites, produtos };
 mkdirSync(join(SITE, 'src', 'data'), { recursive: true });
 writeFileSync(join(SITE, 'src', 'data', 'site.json'), JSON.stringify(out, null, 2));
 console.log(`site.json: ${produtos.length} produtos, ${produtos.filter((p) => p.destaque).length} destaques, ${tabela.size} preços vigentes`);

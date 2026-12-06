@@ -2,6 +2,7 @@
 # O resto da pasta (operação, agentes, leads, financeiro, dados, conteúdo) nunca entra.
 /*
 !/.gitignore
+!/.gitattributes
 !/.github/
 !/backend/
 !/painel/

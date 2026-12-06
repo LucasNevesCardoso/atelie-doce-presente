@@ -1,5 +1,6 @@
 // Estrutura de imagens: nada solto, toda foto do catálogo no repositório e registrada.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { describe, it } from 'node:test';
@@ -33,6 +34,17 @@ describe('imagens nunca soltas', () => {
       .map((p) => relative(join(SITE, 'src'), p).split(sep).join('/'))
       .filter((r) => !/^assets\/(produtos|texturas)\//.test(r));
     assert.deepEqual(soltas, []);
+  });
+});
+
+describe('logo Cacau Show', () => {
+  // Cópia byte a byte do original (conteudo/marca-oficial/logo-original-site.svg).
+  // Se falhar num clone no Windows, confira o .gitattributes (*.svg -text) e refaça o checkout do arquivo.
+  const SHA256_LOGO = 'a2a7ac1bdd2dd80cf8550d9d3f1cde64298b8ffe4405aeccb426efde0aa11fb5';
+
+  it('o logo publicado é idêntico ao original', () => {
+    const logo = readFileSync(join(SITE, 'public', 'assets', 'marca', 'logo-cacau-show-claro.svg'));
+    assert.equal(createHash('sha256').update(logo).digest('hex'), SHA256_LOGO);
   });
 });
 

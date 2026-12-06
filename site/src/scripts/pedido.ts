@@ -2,17 +2,24 @@
 import { nomeComPeso, nomeSemPeso, type Produto } from './arte';
 import { reduz, voo } from './motion';
 import { EVENTO_PRECOS, precoHtml, precoTexto, reais } from './preco';
+import { lerPedidoSalvo, MAX_QTD, qtdItens, rotuloPedido } from './sessao';
+import { modal } from './foco';
 
 const CHAVE = 'adp-pedido';
 type Itens = Map<string, number>;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, classe = '', texto = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto) e.textContent = texto;
+  return e;
+}
 
 export interface Pedido { add(sku: string, origem?: DOMRect | null, arte?: string): void; abrir(): void }
 
 export function iniciarPedido(produtos: Produto[], whatsapp: string, arte: (p: Produto) => string): Pedido {
   const porSku = new Map(produtos.map((p) => [p.sku, p]));
-  let itens: Itens = new Map();
-  try { itens = new Map(JSON.parse(sessionStorage.getItem(CHAVE) || '[]')); } catch { /* vazio */ }
-  for (const k of [...itens.keys()]) if (!porSku.has(k)) itens.delete(k);
+  const itens: Itens = lerPedidoSalvo(sessionStorage.getItem(CHAVE), porSku);
 
   const gav = document.getElementById('pedido')!;
   const lista = gav.querySelector<HTMLUListElement>('.itens')!;
@@ -21,7 +28,11 @@ export function iniciarPedido(produtos: Produto[], whatsapp: string, arte: (p: P
   const nota = gav.querySelector<HTMLElement>('.nota-num')!;
   const resumo = gav.querySelector<HTMLElement>('.resumo')!;
   const badges = [...document.querySelectorAll<HTMLElement>('[data-badge]')];
+  const abridores = [...document.querySelectorAll<HTMLElement>('[data-abrir-pedido]')];
   const barra = document.getElementById('barra');
+  const folha = gav.querySelector<HTMLElement>('.folha')!;
+  const fecharBtn = gav.querySelector<HTMLElement>('.fechar')!;
+  const dialogo = modal(gav, folha);
 
   const total = () => [...itens.values()].reduce((a, b) => a + b, 0);
   const salvar = () => sessionStorage.setItem(CHAVE, JSON.stringify([...itens]));
@@ -57,31 +68,50 @@ export function iniciarPedido(produtos: Produto[], whatsapp: string, arte: (p: P
       b.classList.toggle('on', n > 0);
       if (pop && !reduz) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     }
+    for (const a of abridores) a.setAttribute('aria-label', rotuloPedido(n));
     barra?.classList.toggle('tem', n > 0);
     document.querySelectorAll<HTMLElement>('.mais[data-sku]').forEach((m) => {
       const q = itens.get(m.dataset.sku!) || 0;
       m.classList.toggle('tem', q > 0);
       m.querySelector('.qt')!.textContent = String(q);
     });
-    lista.innerHTML = '';
-    for (const [sku, q] of itens) {
-      const p = porSku.get(sku)!;
-      const li = document.createElement('li');
-      li.style.setProperty('--c', p.cor);
-      li.innerHTML = `<img src="${arte(p)}" alt=""><div><div class="n"></div><div class="s">${p.peso ? p.peso + ' · ' : ''}${precoHtml(p)}</div></div>
-        <div class="qtd"><button type="button" data-d="-1" aria-label="Tirar um">−</button><output>${q}</output><button type="button" data-d="1" aria-label="Pôr mais um">+</button></div>`;
-      li.querySelector('.n')!.textContent = nomeSemPeso(p);
-      li.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
-        const nq = (itens.get(sku) || 0) + Number(b.dataset.d);
-        if (nq <= 0) itens.delete(sku); else itens.set(sku, nq);
-        salvar(); atualizar();
-      }));
-      lista.appendChild(li);
-    }
+    lista.replaceChildren(...[...itens].map(([sku, q]) => linha(porSku.get(sku)!, q)));
     vazio.hidden = n > 0;
     enviar.setAttribute('aria-disabled', String(n === 0));
     enviar.href = n ? link() : '#';
-    resumo.innerHTML = `<span>${n} ${n === 1 ? 'item' : 'itens'}</span><b>${n && temTodosOsPrecos() ? reais(somaCentavos() / 100) : 'preço: consulte'}</b>`;
+    const [qt, valor] = resumo.children;
+    qt.textContent = qtdItens(n);
+    valor.textContent = n && temTodosOsPrecos() ? reais(somaCentavos() / 100) : 'preço: consulte';
+  }
+
+  // Uma linha da lista: texto dos dados sempre por textContent; o preço é HTML só com números formatados.
+  function linha(p: Produto, q: number) {
+    const li = el('li');
+    li.style.setProperty('--c', p.cor);
+    const img = el('img'); img.src = arte(p); img.alt = '';
+    const s = el('div', 's', p.peso ? `${p.peso} · ` : '');
+    s.insertAdjacentHTML('beforeend', precoHtml(p));
+    const qtd = el('div', 'qtd');
+    for (const [d, rotulo, txt] of [[-1, `Tirar um ${p.curto}`, '−'], [1, `Pôr mais um ${p.curto}`, '+']] as const) {
+      const b = el('button', '', txt); b.type = 'button'; b.dataset.d = String(d); b.setAttribute('aria-label', rotulo);
+      b.addEventListener('click', () => mudar(p.sku, d));
+      qtd.append(b);
+      if (d < 0) qtd.append(el('output', '', String(q)));
+    }
+    const info = el('div');
+    info.append(el('div', 'n', nomeSemPeso(p)), s);
+    li.append(img, info, qtd);
+    return li;
+  }
+
+  function mudar(sku: string, d: number) {
+    const pos = [...itens.keys()].indexOf(sku);
+    const nq = Math.min(MAX_QTD, (itens.get(sku) || 0) + d);
+    if (nq <= 0) itens.delete(sku); else itens.set(sku, nq);
+    salvar(); atualizar();
+    // a lista foi redesenhada: o foco fica no mesmo botão (ou no item vizinho / em Fechar), nunca no body
+    const alvo = lista.children[Math.min(pos, lista.children.length - 1)];
+    (alvo?.querySelector<HTMLElement>(`button[data-d="${itens.has(sku) ? d : -1}"]`) ?? fecharBtn).focus();
   }
 
   // voo até o contador (spec: 900 ms, 3 quadros-chave)
@@ -109,18 +139,22 @@ export function iniciarPedido(produtos: Produto[], whatsapp: string, arte: (p: P
     };
   }
 
+  // gaveta = diálogo modal: foco preso na folha, página por trás inerte, foco volta a quem abriu
   function abrir() {
+    if (gav.classList.contains('aberto')) return;
     gav.classList.add('aberto'); gav.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    (gav.querySelector('.fechar') as HTMLElement).focus();
+    dialogo.abrir(fecharBtn);
   }
   function fechar() {
+    if (!gav.classList.contains('aberto')) return;
     gav.classList.remove('aberto'); gav.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
+    dialogo.fechar(abridores.find((a) => a.getClientRects().length));
   }
   gav.querySelectorAll('.fechar, .fundo').forEach((b) => b.addEventListener('click', fechar));
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && gav.classList.contains('aberto')) fechar(); });
-  document.querySelectorAll('[data-abrir-pedido]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); abrir(); }));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+  abridores.forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); abrir(); }));
   gav.querySelectorAll('input[name="entrega"]').forEach((i) => i.addEventListener('change', () => atualizar()));
   enviar.addEventListener('click', (e) => { if (!total()) e.preventDefault(); });
   if (!whatsapp) nota.hidden = false;
@@ -131,7 +165,7 @@ export function iniciarPedido(produtos: Produto[], whatsapp: string, arte: (p: P
   return {
     add(sku, origem, src) {
       const p = porSku.get(sku); if (!p) return;
-      itens.set(sku, (itens.get(sku) || 0) + 1); salvar();
+      itens.set(sku, Math.min(MAX_QTD, (itens.get(sku) || 0) + 1)); salvar();
       if (origem && src) voar(origem, src, () => atualizar(true)); else atualizar(true);
     },
     abrir,

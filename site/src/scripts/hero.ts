@@ -4,6 +4,7 @@ import { BH, frente, verso, dims, type Produto } from './arte';
 import { reduz, clamp, lerp, glide, entrada, bezier, tween, claro, easeInOut, type Tween } from './motion';
 import { palco, cardEstado } from './palco';
 import { EVENTO_PRECOS, precoHtml } from './preco';
+import { escapar, letras } from './html';
 
 export interface Est { x: number; y: number; h: number; rz: number; ry: number; rx?: number; z: number; op: number; sx?: number; sy?: number }
 export interface Colocada { j: number; prod: number; e: Est }
@@ -191,7 +192,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
   function montar(txt: string) {
     const cam = document.createElement('span');
     cam.className = 'camada';
-    cam.innerHTML = txt.split(' ').map((w) => `<span class="w">${[...w].map((l) => `<span class="l">${l}</span>`).join('')}</span>`).join(' ');
+    cam.innerHTML = letras(txt);
     return cam;
   }
   const medidor = document.createElement('canvas');
@@ -235,7 +236,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
       el.animate([{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
     }, 280);
   }
-  const infoHtml = (p: Produto) => `${p.peso ? p.peso + ' · ' : ''}${precoHtml(p)}`;
+  const infoHtml = (p: Produto) => `${p.peso ? escapar(p.peso) + ' · ' : ''}${precoHtml(p)}`;
   const mostrarPreco = () => { info.innerHTML = infoHtml(destaques[atualIdx]); };
   mostrarPreco(); // os preços podem ter chegado antes deste módulo
   document.addEventListener(EVENTO_PRECOS, mostrarPreco);

@@ -2,6 +2,7 @@
 import { reduz, aoVer } from './motion';
 import { nomeComPeso, type Produto } from './arte';
 import type { Pedido } from './pedido';
+import { lerCestaSalva } from './sessao';
 
 const CHAVE = 'adp-cesta';
 const LUGARES = 3;
@@ -15,12 +16,8 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
   const pr = document.getElementById('cesta-add') as HTMLButtonElement;
   const aviso = sec.querySelector<HTMLElement>('.cesta-aviso')!;
   const conta = sec.querySelector<HTMLElement>('.cesta-conta')!;
-  let itens: (string | null)[] = [null, null, null];
-  let mexeu = false;
-  try {
-    const s = JSON.parse(sessionStorage.getItem(CHAVE) || '[]');
-    if (Array.isArray(s)) { itens = [0, 1, 2].map((i) => (porSku.has(s[i]) ? s[i] : null)); mexeu = itens.some(Boolean); }
-  } catch { /* vazio */ }
+  const itens = lerCestaSalva(sessionStorage.getItem(CHAVE), porSku, LUGARES);
+  let mexeu = itens.some(Boolean);
 
   function mensagem() {
     const lista = itens.filter(Boolean).map((s) => `• ${nomeComPeso(porSku.get(s!)!)}`);

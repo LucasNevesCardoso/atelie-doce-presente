@@ -1,5 +1,6 @@
 // Arte provisória das caixas ("foto pendente") até chegarem as fotos oficiais recortadas.
 // Não imita embalagem da marca: é uma caixa de presente genérica com etiqueta do ateliê.
+import { escapar } from './html.ts';
 export interface Foto { x: number; y: number; w: number; h: number; arquivo?: string }
 export interface Produto {
   sku: string; nome: string; curto: string; peso: string; linha: string; ocasioes: string[];
@@ -10,6 +11,7 @@ export interface Produto {
 export interface Atlas { src: string; w: number; h: number }
 
 export const BH = 1.35; // altura/largura da caixa provisória
+const COR = /^#[0-9a-f]{6}$/i, COR_PADRAO = '#49231a'; // cor fora do formato #rrggbb não entra no SVG
 
 const semEsp = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 /** Nome exato da marca já traz o peso ("... 650g"); no card o peso vai em linha própria. */
@@ -65,12 +67,12 @@ export function quebra(txt: string, maxCh = 13): string[] {
 
 /** SVG inline para o card (usa as fontes da página). viewBox 296×400. */
 export function svgCaixa(p: Produto): string {
-  const c = p.cor, esc = mix(c, '#000000', 0.28), clr = mix(c, '#ffffff', 0.1), tampa = mix(c, '#000000', 0.18);
+  const c = COR.test(p.cor) ? p.cor : COR_PADRAO, esc = mix(c, '#000000', 0.28), clr = mix(c, '#ffffff', 0.1), tampa = mix(c, '#000000', 0.18);
   const linhas = quebra(p.curto);
   const y0 = 262 - (linhas.length - 1) * 13;
-  const nome = linhas.map((l, i) => `<tspan x="148" y="${y0 + i * 26}">${l.replace(/&/g, '&amp;')}</tspan>`).join('');
+  const nome = linhas.map((l, i) => `<tspan x="148" y="${y0 + i * 26}">${escapar(l)}</tspan>`).join('');
   const id = p.sku.replace(/[^a-z0-9]/gi, '').slice(0, 24);
-  return `<svg viewBox="0 0 296 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${p.nome}: foto pendente">
+  return `<svg viewBox="0 0 296 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapar(p.nome)}: foto pendente">
 <defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${clr}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${esc}"/></linearGradient>
 <linearGradient id="f${id}" x1="0" x2="1"><stop offset="0" stop-color="#a8832f"/><stop offset=".45" stop-color="#e9ce9e"/><stop offset="1" stop-color="#b38d3a"/></linearGradient>
 <linearGradient id="s${id}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".25" stop-color="#fff" stop-opacity=".08"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>
@@ -83,7 +85,7 @@ export function svgCaixa(p: Produto): string {
 <rect x="44" y="186" width="208" height="160" rx="12" fill="#f6e7d3"/><rect x="51" y="193" width="194" height="146" rx="8" fill="none" stroke="#c9a24a" stroke-opacity=".7"/>
 <text x="148" y="218" text-anchor="middle" font-size="15" fill="#c9a24a">✦</text>
 <text text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="800" font-size="23" fill="#2e160e">${nome}</text>
-<text x="148" y="${y0 + linhas.length * 26 + 2}" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="14" fill="#b5713f">${p.peso || 'peso a confirmar'}</text>
+<text x="148" y="${y0 + linhas.length * 26 + 2}" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="14" fill="#b5713f">${escapar(p.peso || 'peso a confirmar')}</text>
 <text x="148" y="330" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="10" letter-spacing="2" fill="#9a7d6b">FOTO PENDENTE</text>
 </svg>`;
 }
