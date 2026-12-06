@@ -51,10 +51,6 @@ export function lerCookies(req: IncomingMessage): Map<string, string> {
   return cookies;
 }
 
-export function ipDe(req: IncomingMessage): string {
-  return req.socket.remoteAddress ?? 'desconhecido';
-}
-
 /**
  * Proteção contra CSRF: pedido que muda dados só vale se vier da mesma origem.
  * (O cookie também é SameSite=Strict; isto é a segunda trava.)

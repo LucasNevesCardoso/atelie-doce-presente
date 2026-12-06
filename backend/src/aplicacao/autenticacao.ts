@@ -1,5 +1,5 @@
 import { ErroCaptcha, ErroMuitasTentativas, ErroNaoAutenticado, ErroValidacao } from '../dominio/erros.ts';
-import type { LimiteTentativas } from './limite-tentativas.ts';
+import { chaveDoLimite, type LimiteTentativas } from './limite-tentativas.ts';
 import type {
   Administrador, Relogio, RepositorioAdministradores, RepositorioSessoes, Senhas, Tokens, VerificadorHumano,
 } from './portas.ts';
@@ -54,7 +54,7 @@ export function criarAutenticacao(dep: DependenciasAutenticacao): Autenticacao {
       validarFormato(usuario, senha);
       const nome = normalizarUsuario(usuario);
       // Por IP, não por usuário: assim ninguém trava o administrador só sabendo o nome dele.
-      const chave = `ip:${origem}`;
+      const chave = chaveDoLimite(origem);
       const espera = dep.limite.segundosBloqueado(chave);
       if (espera > 0) throw new ErroMuitasTentativas(espera);
       // Conta a tentativa antes de qualquer await: pedidos em paralelo também esbarram no limite.

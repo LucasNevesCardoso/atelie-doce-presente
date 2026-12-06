@@ -117,6 +117,15 @@ describe('configuração (.env)', () => {
     assert.throws(() => lerConfiguracao({ ...base, PAINEL_ROTA: quase }), (erro: Error) => !erro.message.includes(quase.slice(1)));
   });
 
+  it('PROXY_CONFIAVEL: desligado por padrão; só "cloudflare" liga; o resto é erro', () => {
+    assert.equal(lerConfiguracao(base).proxyConfiavel, 'nenhum');
+    assert.equal(lerConfiguracao({ ...base, PROXY_CONFIAVEL: '' }).proxyConfiavel, 'nenhum');
+    assert.equal(lerConfiguracao({ ...base, PROXY_CONFIAVEL: ' Cloudflare ' }).proxyConfiavel, 'cloudflare');
+    for (const valor of ['true', 'nginx', 'cf', '*']) {
+      assert.throws(() => lerConfiguracao({ ...base, PROXY_CONFIAVEL: valor }), /PROXY_CONFIAVEL/, valor);
+    }
+  });
+
   it('recusa banco desconhecido e porta inválida', () => {
     assert.throws(() => lerConfiguracao({ ...base, BANCO: 'mysql' }), /BANCO/);
     assert.throws(() => lerConfiguracao({ ...base, PORTA: '99999' }), /PORTA/);

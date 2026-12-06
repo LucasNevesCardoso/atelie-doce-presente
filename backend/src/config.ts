@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ProxyConfiavel } from './http/ip-cliente.ts';
 
 /** Pasta backend/ (caminhos relativos do .env partem daqui). */
 export const PASTA_BACKEND = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,6 +33,8 @@ export interface Configuracao {
   readonly pastaPainel: string;
   readonly pastaSite: string | null;
   readonly origensPermitidas: readonly string[];
+  /** Proxy confiável para saber o IP do cliente (PROXY_CONFIAVEL): "nenhum" ou "cloudflare". */
+  readonly proxyConfiavel: ProxyConfiavel;
   readonly fusoLoja: string;
 }
 
@@ -84,6 +87,7 @@ export function lerConfiguracao(env: NodeJS.ProcessEnv = process.env): Configura
     pastaPainel: caminho('PAINEL_DIST', '../painel/dist') ?? resolve(PASTA_BACKEND, '../painel/dist'),
     pastaSite: caminho('SITE_DIST'),
     origensPermitidas: ler('ORIGENS_PERMITIDAS').split(',').map((o) => o.trim()).filter(Boolean),
+    proxyConfiavel: lerProxyConfiavel(ler('PROXY_CONFIAVEL').toLowerCase()),
     fusoLoja: ler('FUSO_LOJA', 'America/Sao_Paulo'),
   };
 }
@@ -114,6 +118,12 @@ function lerPainelRota(valor: string): string {
       `PAINEL_ROTA fraca: use ${ROTA_MINIMO}+ caracteres aleatórios, com maiúsculas, minúsculas e números (${ajuda})`);
   }
   return valor;
+}
+
+function lerProxyConfiavel(valor: string): ProxyConfiavel {
+  if (valor === '' || valor === 'nenhum') return 'nenhum';
+  if (valor === 'cloudflare') return 'cloudflare';
+  throw new ErroConfiguracao('PROXY_CONFIAVEL deve ficar vazio ou ser "cloudflare"');
 }
 
 /** Chaves públicas de teste do Turnstile começam assim (1x sempre aprova, 2x sempre recusa, 3x...). */

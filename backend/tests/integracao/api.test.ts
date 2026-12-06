@@ -1,5 +1,8 @@
 // Testes ponta a ponta: servidor HTTP real + SQLite em memória + relógio controlado.
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { lerXlsx, escreverXlsx } from '../../src/compartilhado/xlsx.ts';
 import { CAPTCHA_OK, SENHA, subirServidor, USUARIO, type ServidorDeTeste } from '../apoio.ts';
@@ -575,14 +578,106 @@ describe('API pública /api/precos', () => {
     assert.equal((await s.pedir('/api/precos')).headers.get('vary'), 'Origin');
   });
 
-  it('o site não abre dentro de iframe de outro domínio', async () => {
+  it('o site não abre dentro de iframe', async () => {
     const r = await s.pedir('/qualquer-coisa');
-    assert.match(r.headers.get('content-security-policy') ?? '', /frame-ancestors 'self'/);
-    assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.match(r.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+    assert.equal(r.headers.get('x-frame-options'), 'DENY');
   });
 
   it('só leitura', async () => {
     assert.equal((await s.pedir('/api/precos', { method: 'POST', json: {} })).status, 405);
+  });
+});
+
+/** Cabeçalhos do bloco "/*" do arquivo _headers do Cloudflare Pages. */
+function cabecalhosDoPages(texto: string): Map<string, string> {
+  const cabecalhos = new Map<string, string>();
+  let dentro = false;
+  for (const linha of texto.split(/\r?\n/)) {
+    if (!linha.trim() || linha.trim().startsWith('#')) continue;
+    if (!/^\s/.test(linha)) { dentro = linha.trim() === '/*'; continue; }
+    if (!dentro) continue;
+    const i = linha.indexOf(':');
+    cabecalhos.set(linha.slice(0, i).trim().toLowerCase(), linha.slice(i + 1).trim());
+  }
+  return cabecalhos;
+}
+
+describe('cabeçalhos de segurança do site', () => {
+  let s: ServidorDeTeste;
+  let site: string;
+  before(async () => {
+    site = await mkdtemp(join(tmpdir(), 'adp-site-'));
+    await writeFile(join(site, 'index.html'), '<!doctype html><title>site</title>');
+    s = await subirServidor({ pastaSite: site });
+  });
+  after(async () => { await s.fechar(); await rm(site, { recursive: true, force: true }); });
+
+  it('são os mesmos do site/public/_headers (Cloudflare Pages)', async () => {
+    const pages = cabecalhosDoPages(await readFile(new URL('../../../site/public/_headers', import.meta.url), 'utf8'));
+    assert.ok(pages.size >= 7, `_headers com ${pages.size} cabeçalhos`);
+    for (const caminho of ['/', '/nao-existe']) {
+      const r = await s.pedir(caminho);
+      for (const [nome, valor] of pages) assert.equal(r.headers.get(nome), valor, `${caminho} ${nome}`);
+    }
+  });
+
+  it('política: só recursos do próprio site, sem script em linha, sem iframe, com HTTPS fixo', async () => {
+    const r = await s.pedir('/');
+    const csp = r.headers.get('content-security-policy') ?? '';
+    for (const diretiva of ["default-src 'self'", "script-src 'self';", "img-src 'self' data:", "connect-src 'self'",
+      "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'", "object-src 'none'"]) {
+      assert.ok(csp.includes(diretiva), diretiva);
+    }
+    assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline|\*/);
+    assert.ok(Number(/max-age=(\d+)/.exec(r.headers.get('strict-transport-security') ?? '')?.[1]) >= 31536000);
+    assert.match(r.headers.get('permissions-policy') ?? '', /camera=\(\).*microphone=\(\).*geolocation=\(\)/);
+    assert.equal(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  });
+
+  it('o painel administrativo também recebe HSTS e Permissions-Policy, sem perder o no-referrer', async () => {
+    for (const r of [await s.pedir(`${s.rota}/`), await s.pedir(s.rota, { redirect: 'manual' }), await s.pedir(s.api('captcha'))]) {
+      assert.ok(r.headers.get('strict-transport-security'), `${r.url} ${r.status}`);
+      assert.ok(r.headers.get('permissions-policy'), `${r.url} ${r.status}`);
+      assert.equal(r.headers.get('referrer-policy'), 'no-referrer', `${r.url} ${r.status}`);
+    }
+  });
+});
+
+describe('limite de login atrás da Cloudflare (PROXY_CONFIAVEL)', () => {
+  // O servidor de teste recebe as conexões do 127.0.0.1, como atrás de um Cloudflare Tunnel.
+  const tentar = (s: ServidorDeTeste, senha: string, ipCliente: string) =>
+    s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: USUARIO, senha }, headers: { 'CF-Connecting-IP': ipCliente } });
+
+  it('com o modo cloudflare, clientes diferentes não se trancam', async (t) => {
+    const s = await subirServidor({ proxyConfiavel: 'cloudflare' });
+    t.after(() => s.fechar());
+    for (let i = 0; i < 5; i++) assert.equal((await tentar(s, 'errada-' + i, '203.0.113.9')).status, 401);
+    assert.equal((await tentar(s, SENHA, '203.0.113.9')).status, 429, 'quem errou fica bloqueado');
+    assert.equal((await tentar(s, SENHA, '198.51.100.7')).status, 200, 'o administrador em outro IP entra');
+  });
+
+  it('com o modo cloudflare, trocar o fim do IPv6 não dribla o limite', async (t) => {
+    const s = await subirServidor({ proxyConfiavel: 'cloudflare' });
+    t.after(() => s.fechar());
+    for (let i = 1; i <= 5; i++) assert.equal((await tentar(s, 'errada', `2001:db8:1:2::${i}`)).status, 401);
+    assert.equal((await tentar(s, SENHA, '2001:db8:1:2::99')).status, 429);
+  });
+
+  it('sem o modo, CF-Connecting-IP é ignorado (não dá para trocar de IP pelo cabeçalho)', async (t) => {
+    const s = await subirServidor();
+    t.after(() => s.fechar());
+    for (let i = 0; i < 5; i++) assert.equal((await tentar(s, 'errada', `203.0.113.${i + 1}`)).status, 401);
+    assert.equal((await tentar(s, SENHA, '198.51.100.7')).status, 429);
+  });
+
+  it('com o modo cloudflare, o captcha recebe o IP do cliente', async (t) => {
+    const ips: string[] = [];
+    const s = await subirServidor({ proxyConfiavel: 'cloudflare' }, { async verificar(_resposta, ip) { ips.push(ip); return true; } });
+    t.after(() => s.fechar());
+    assert.equal((await tentar(s, SENHA, '198.51.100.7')).status, 200);
+    assert.deepEqual(ips, ['198.51.100.7']);
   });
 });
 

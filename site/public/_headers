@@ -1,0 +1,12 @@
+# Cabeçalhos de segurança do site no Cloudflare Pages (F7).
+# O mesmo conjunto está em backend/src/http/respostas.ts (CABECALHOS_BASE + CABECALHOS_SITE); um teste do backend compara os dois.
+# connect-src: no build, scripts/cabecalhos.mjs acrescenta a origem da API de preços (ADP_API_PRECOS), se houver.
+# HSTS com includeSubDomains: todo subdomínio do domínio do site passa a exigir HTTPS. Sem preload (difícil de desfazer).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'none'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin

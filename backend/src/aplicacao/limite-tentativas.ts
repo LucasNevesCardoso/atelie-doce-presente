@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import type { Relogio } from './portas.ts';
 
 export interface LimiteTentativas {
@@ -39,4 +40,23 @@ export function criarLimiteTentativas({ maximoFalhas, janelaMs, relogio }: Opcoe
       falhas.delete(chave);
     },
   };
+}
+
+/**
+ * Chave do limite de login para um IP. IPv6: quem tem um endereço costuma ter a rede /64 inteira,
+ * então trocar o fim do endereço não pode zerar a contagem.
+ */
+export function chaveDoLimite(ip: string): string {
+  if (!isIPv6(ip)) return `ip:${ip}`;
+  return `ip6:${expandirIPv6(ip).slice(0, 4).join(':')}::/64`;
+}
+
+/** 8 grupos de 4 dígitos hexadecimais, minúsculos (IPv6 já validado). */
+function expandirIPv6(ip: string): string[] {
+  const [inicio = '', fim = ''] = ip.toLowerCase().split('::');
+  const grupos = (parte: string) => (parte ? parte.split(':') : []);
+  const esquerda = grupos(inicio);
+  const direita = ip.includes('::') ? grupos(fim) : [];
+  const zeros = Array<string>(8 - esquerda.length - direita.length).fill('0');
+  return [...esquerda, ...zeros, ...direita].map((g) => g.padStart(4, '0'));
 }

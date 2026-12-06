@@ -56,6 +56,7 @@ export function configuracaoDeTeste(extra: Partial<Configuracao> = {}): Configur
     pastaPainel: fileURLToPath(new URL('./fixtures/painel', import.meta.url)),
     pastaSite: null,
     origensPermitidas: ['https://atelie.exemplo'],
+    proxyConfiavel: 'nenhum',
     fusoLoja: 'America/Sao_Paulo',
     ...extra,
   };
