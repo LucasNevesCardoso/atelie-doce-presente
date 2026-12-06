@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { lerCestaSalva, lerPedidoSalvo, MAX_QTD, rotuloPedido } from '../src/scripts/sessao.ts';
+import { MAX_CESTA } from '../src/scripts/cesta-arranjo.ts';
 
 const SKUS = new Set(['a', 'b', 'c', 'd']);
 
@@ -28,16 +29,16 @@ describe('lerPedidoSalvo', () => {
 });
 
 describe('lerCestaSalva', () => {
-  it('lê até 3 lugares com SKU do catálogo', () => {
-    assert.deepEqual(lerCestaSalva('["a",null,"b"]', SKUS), ['a', null, 'b']);
-    assert.deepEqual(lerCestaSalva('["a","b","c","d"]', SKUS), ['a', 'b', 'c']);
+  it('lê os SKUs do catálogo na ordem, até o limite', () => {
+    assert.deepEqual(lerCestaSalva('["a",null,"b"]', SKUS, MAX_CESTA), ['a', 'b']);
+    assert.deepEqual(lerCestaSalva('["a","b","c","d"]', SKUS, 3), ['a', 'b', 'c']);
   });
   it('descarta SKU desconhecido, repetido ou que não é texto', () => {
-    assert.deepEqual(lerCestaSalva('["<img src=x>","a","a"]', SKUS), [null, 'a', null]);
-    assert.deepEqual(lerCestaSalva('[{"sku":"a"},1,"b"]', SKUS), [null, null, 'b']);
+    assert.deepEqual(lerCestaSalva('["<img src=x>","a","a"]', SKUS, MAX_CESTA), ['a']);
+    assert.deepEqual(lerCestaSalva('[{"sku":"a"},1,"b"]', SKUS, MAX_CESTA), ['b']);
   });
   it('lixo vira cesta vazia', () => {
-    for (const raw of [null, '{', '"a"', '{"0":"a"}']) assert.deepEqual(lerCestaSalva(raw, SKUS), [null, null, null]);
+    for (const raw of [null, '{', '"a"', '{"0":"a"}']) assert.deepEqual(lerCestaSalva(raw, SKUS, MAX_CESTA), []);
   });
 });
 

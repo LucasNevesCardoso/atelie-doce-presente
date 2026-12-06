@@ -10,8 +10,9 @@ Conferido em 05/12/2026.
 | three | 0.187 | MIT | caixas 3D do hero (`src/scripts/hero-gl.ts`), carregado sob demanda |
 | lenis | 1.3 | MIT | rolagem suave no desktop com mouse |
 | sharp | 0.35 (dev) | Apache-2.0 | monta o atlas public/assets/gerado/fotos.webp no build |
+| gsap | 3.15 | Standard "no charge" license (GreenSock) | animações da cesta (`src/scripts/cesta.ts`), carregado à parte |
 
-GSAP não foi usado: seção fixada, flip, tempestade e caixa viajante são código próprio (motion.ts, pordentro.ts, hero.ts).
+Seção fixada, flip, tempestade e caixa viajante são código próprio (motion.ts, pordentro.ts, hero.ts).
 
 ## Fontes (OFL 1.1, cópias das licenças em `licencas/fontes/`)
 

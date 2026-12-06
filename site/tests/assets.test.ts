@@ -7,7 +7,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error módulo .mjs sem tipos
-import { TEXTURAS, arquivosRegistrados, lerCsv, lerTexto } from '../scripts/comum.mjs';
+import { CESTA, arquivosDeArte, arquivosRegistrados, lerCsv, lerTexto } from '../scripts/comum.mjs';
 
 const SITE = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const IMAGEM = /\.(png|jpe?g|webp|gif|svg|avif|ico)$/i;
@@ -29,11 +29,11 @@ describe('imagens nunca soltas', () => {
     assert.deepEqual(soltas, []);
   });
 
-  it('toda imagem de src/ fica em src/assets/produtos ou src/assets/texturas', () => {
+  it('toda imagem de src/ fica em src/assets/produtos, src/assets/texturas ou src/assets/cesta', () => {
     const soltas = arquivos(join(SITE, 'src'))
       .filter((p) => IMAGEM.test(p))
       .map((p) => relative(join(SITE, 'src'), p).split(sep).join('/'))
-      .filter((r) => !/^assets\/(produtos|texturas)\//.test(r));
+      .filter((r) => !/^assets\/(produtos|texturas|cesta)\//.test(r));
     assert.deepEqual(soltas, []);
   });
 });
@@ -82,9 +82,9 @@ describe('fotos do catálogo', () => {
     }
   });
 
-  it('cada textura está em src/assets/texturas e registrada', () => {
-    for (const n of TEXTURAS as string[]) {
-      const f = `texturas/${n}.png`;
+  it('cada textura e cada camada da cesta está em src/assets e registrada', () => {
+    assert.deepEqual(CESTA, ['cesta-fundo', 'cesta-frente']);
+    for (const f of arquivosDeArte() as string[]) {
       assert.ok(existsSync(join(SITE, 'src', 'assets', f)), `sem arquivo: ${f}`);
       assert.ok(registro.has(f), `sem registro: ${f}`);
     }

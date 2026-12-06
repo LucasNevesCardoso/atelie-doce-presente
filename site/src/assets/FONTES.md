@@ -27,3 +27,5 @@ Cada linha é a linha original do registro. Cópia byte a byte, sem retoque na e
 | `texturas/raspas-de-chocolate.png` | raspas de chocolate | ilustração gerada (SVG renderizado, 1200x1200, fundo transparente) | 05/12/2026 |
 | `texturas/estrela-dourada-a.png` | estrela dourada | ilustração gerada (SVG renderizado, 1200x1200, fundo transparente) | 05/12/2026 |
 | `texturas/estrela-dourada-b.png` | estrela dourada, girada | ilustração gerada (SVG renderizado, 1200x1200, fundo transparente) | 05/12/2026 |
+| `cesta/cesta-fundo.png` | camada de trás da cesta: sombra, parte de trás, interior com forro de palha, alça em arco e aro; os produtos ficam por cima | arte própria gerada por código (Python + Pillow/numpy/scipy; laço em SVG via Playwright), sem IA de imagem, 1600x1200, 06/12/2026 | 06/12/2026 |
+| `cesta/cesta-frente.png` | camada da frente da cesta: lateral trançada, fita verde-oliva com friso dourado, laço e borda da frente; fica por cima dos produtos | arte própria gerada por código (Python + Pillow/numpy/scipy; laço em SVG via Playwright), sem IA de imagem, 1600x1200, 06/12/2026 | 06/12/2026 |
