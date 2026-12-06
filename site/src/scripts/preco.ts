@@ -1,4 +1,4 @@
-// Preços do ateliê: vêm do backend (/api/precos), importados pelo painel /master.
+// Preços do ateliê: vêm do backend (/api/precos), importados pelo painel administrativo.
 // Quando o preço baixou, o site mostra o antigo riscado e o novo em destaque; quando subiu, só o valor.
 // Sem backend (prévia estática) ou sem preço importado, tudo continua "consulte".
 
@@ -79,8 +79,9 @@ export function aplicarPrecos<T extends ComPreco>(produtos: readonly T[], precos
   return aplicados;
 }
 
-/** Busca os preços. Falha em silêncio: o site segue com "consulte". */
+/** Busca os preços. Sem API configurada no build, não chama nada. Falha em silêncio: o site segue com "consulte". */
 export async function buscarPrecos(base: string, buscar: typeof fetch = fetch): Promise<PrecoDaApi[]> {
+  if (!base) return [];
   const controle = new AbortController();
   const tempo = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
   try {

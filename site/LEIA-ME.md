@@ -16,6 +16,11 @@ Pasta: `$OPERACAO/site/` · Node 22+ · `npm install` uma vez.
 - **Temporada ativa**: `dados/temporada.json` → `dados/temporadas/<id>.json` (textos, prazo, cor base). Tire `"prevista": true` quando for para produção.
 - **Preço**: só `../dados/precos-aprovados.csv` com `valido_ate` vigente e `aprovado_por` preenchido; senão aparece "consulte".
 - **WhatsApp**: `../dados/contato.md` (55 + DDD + número) ou, no build da Cloudflare, as variáveis `ADP_WHATSAPP`, `ADP_HORARIO` e `ADP_INSTAGRAM`. Vazio = o botão abre o WhatsApp para escolher o contato.
+- **Publicação** (variáveis de build, lidas em `scripts/comum.mjs`):
+  - `ADP_SITE_URL`: endereço público do site (`https://...`). Gera o canonical, o `og:url` e a imagem de pré-visualização de link. Vazio = essas tags não saem.
+  - `ADP_INDEXAR=1`: só no build de produção. Sem ele o HTML sai com `noindex`. Exige `ADP_SITE_URL`, senão o build para.
+  - `ADP_API_PRECOS`: endereço da API de preços (`https://...`). Vazio = o site não chama a API e mostra "consulte".
+  - Prévia no OpenBot: `ADP_SITE_URL=<endereço da prévia>`, sem `ADP_INDEXAR`.
 
 ## Publicar
 
@@ -30,7 +35,7 @@ Pasta: `$OPERACAO/site/` · Node 22+ · `npm install` uma vez.
 | `src/assets/produtos/<temporada>/` | recortes das fotos dos produtos (cópia byte a byte) | sim |
 | `src/assets/texturas/` | enfeites da animação (ilustrações próprias) | sim |
 | `src/assets/FONTES.md` | origem de cada imagem acima | sim |
-| `public/assets/marca/` | logo Cacau Show original e favicon do Ateliê | sim |
+| `public/assets/marca/` | logo Cacau Show original (idêntico byte a byte, teste com sha256), favicon e imagem de pré-visualização de link do Ateliê (`og-atelie-1200x630.jpg`, arte própria gerada de `scripts/og/og-imagem.html` com `python scripts/og/gerar-og.py`) | sim |
 | `public/assets/posts/<pasta-do-post>/` | JPEGs dos posts do Instagram (URL `/assets/posts/...`) | sim |
 | `public/assets/gerado/` | atlas `fotos.webp` montado no build | não |
 

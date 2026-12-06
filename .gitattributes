@@ -1,0 +1,12 @@
+# Imagens e fontes saem do git byte a byte, também no Windows (core.autocrlf=true).
+# O logo Cacau Show tem que ser idêntico ao original (teste em site/tests/assets.test.ts).
+*.svg -text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.avif binary
+*.ico binary
+*.woff2 binary
+*.xlsx binary

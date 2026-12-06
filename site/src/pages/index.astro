@@ -2,6 +2,8 @@
 import Base from '../layouts/Base.astro';
 import site from '../data/site.json';
 import { svgCaixa, estiloFoto, nomeSemPeso, dims, type Produto, type Atlas } from '../scripts/arte';
+import { jsonParaScript, letras, palavras } from '../scripts/html';
+import { rotuloPedido } from '../scripts/sessao';
 
 const { temporada, contato } = site;
 const atlas = site.atlas as Atlas | null;
@@ -14,10 +16,8 @@ const temPreco = produtos.some((p) => p.preco);
 const fotosPendentes = produtos.some((p) => !p.foto);
 const reais = (v: number) => 'R$ ' + v.toFixed(2).replace('.', ',');
 const waFale = `https://wa.me/${contato.whatsapp}?text=${encodeURIComponent('Olá! Vim pelo site do Ateliê Doce Presente e queria tirar uma dúvida.')}`;
-const palavras = (t: string) => t.split(' ').map((w) => `<span class="pal">${w}</span>`).join(' ');
-const letras = (t: string) => t.split(' ').map((w) => `<span class="w">${[...w].map((l) => `<span class="l">${l}</span>`).join('')}</span>`).join(' ');
 const luzes = [[0.12, 0.2, 26, 0], [0.86, 0.17, 20, 1], [0.07, 0.62, 16, 2], [0.66, 0.13, 14, 3], [0.9, 0.6, 18, 4], [0.42, 0.24, 12, 5]];
-const dadosCliente = { produtos, contato: { whatsapp: contato.whatsapp }, atlas, enfeites: site.enfeites || [] };
+const dadosCliente = { produtos, contato: { whatsapp: contato.whatsapp }, atlas, enfeites: site.enfeites || [], apiPrecos: site.publicacao.apiPrecos };
 const foto = (p: Produto) => (p.foto && atlas ? estiloFoto(p.foto, atlas) : '');
 // largura do recorte no card: 52% da área para caixa; foto pode ir a 1,25× (dims)
 const largPk = (p: Produto) => (p.foto && atlas ? (52 * dims(p).pw).toFixed(1) + '%' : '52%');
@@ -39,8 +39,8 @@ const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O present
   </div>
 
   <header id="nav">
-    <a class="marca-nav" href="#destaques" data-link-marca aria-label="Ateliê Doce Presente, início">
-      <span class="selo"><span>dp</span><i>✦</i></span><b>Doce Presente</b>
+    <a class="marca-nav" href="#destaques" data-link-marca>
+      <span class="selo" aria-hidden="true"><span>dp</span><i>✦</i></span><b aria-hidden="true">Doce Presente</b><span class="sr">Doce Presente, início</span>
     </a>
     <nav class="links" aria-label="Seções">
       <span class="hl" aria-hidden="true"></span>
@@ -50,7 +50,7 @@ const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O present
       <a href="#cesta" data-link="cesta">Monte sua cesta</a>
     </nav>
     <div class="nav-dir">
-      <button id="cesta-chip" type="button" data-abrir-pedido data-alvo-voo aria-label="Abrir a lista do pedido"><Fragment set:html={icSacola} /><span class="badge" data-badge>0</span></button>
+      <button id="cesta-chip" type="button" data-abrir-pedido data-alvo-voo aria-haspopup="dialog" aria-controls="pedido" aria-label={rotuloPedido(0)}><Fragment set:html={icSacola} /><span class="badge" data-badge>0</span></button>
       <a class="pilula" href={waFale} target="_blank" rel="noopener" aria-label="Fale conosco no WhatsApp"><Fragment set:html={icWhats} /><span class="t">Fale conosco</span></a>
     </div>
   </header>
@@ -59,7 +59,7 @@ const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O present
     <a href="#destaques" data-link="destaques">Destaques</a>
     <a href="#catalogo" data-link="catalogo">Catálogo</a>
     <a href="#cesta" data-link="cesta">Cesta</a>
-    <button class="ver-pedido" type="button" data-abrir-pedido data-alvo-voo aria-label="Abrir a lista do pedido"><Fragment set:html={icSacola} /><span class="t">Pedido</span> <span class="badge" data-badge>0</span></button>
+    <button class="ver-pedido" type="button" data-abrir-pedido data-alvo-voo aria-haspopup="dialog" aria-controls="pedido" aria-label={rotuloPedido(0)}><Fragment set:html={icSacola} /><span class="t">Pedido</span> <span class="badge" data-badge>0</span></button>
   </nav>
 
   <main>
@@ -72,7 +72,7 @@ const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O present
       <div class="arc" aria-hidden="true"></div>
       {temporada.prevista && <span class="prevista">{fotosPendentes ? 'Prévia · fotos pendentes' : 'Prévia'}</span>}
       <div id="contador" aria-hidden="true">01<small>/{String(destaques.length).padStart(2, '0')}</small></div>
-      <button id="auto" type="button" aria-pressed="true" aria-label="Troca automática dos destaques"><span class="anel"></span>Auto</button>
+      <button id="auto" type="button" aria-pressed="true" aria-label="Auto: troca automática dos destaques"><span class="anel" aria-hidden="true"></span>Auto</button>
       <div class="hero-txt">
         <p class="eyebrow">{temporada.eyebrow}</p>
         <h1 id="titulo" class="disp" aria-live="polite" aria-label={primeiro.curto}><span class="camada" set:html={letras(primeiro.curto)} /></h1>
@@ -224,24 +224,24 @@ const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O present
   <div id="pedido" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="ped-tit">
     <div class="fundo"></div>
     <div class="folha">
-      <header><h2 id="ped-tit" class="disp">Seu pedido</h2><button class="fechar" type="button" aria-label="Fechar"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13" /></svg></button></header>
+      <div class="ped-topo"><h2 id="ped-tit" class="disp">Seu pedido</h2><button class="fechar" type="button" aria-label="Fechar o pedido"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg></button></div>
       <p class="vazio-ped">Ainda vazio. Toque no + de um presente.</p>
       <ul class="itens"></ul>
-      <footer>
+      <div class="ped-rodape">
         <fieldset class="entrega">
           <legend>Entrega</legend>
           <label><input type="radio" name="entrega" value="combinar" checked /><span>Combinar entrega</span></label>
           <label><input type="radio" name="entrega" value="retirada" /><span>Vou retirar</span></label>
         </fieldset>
-        <div class="resumo"></div>
+        <div class="resumo"><span></span><b></b></div>
         <a id="enviar" class="pilula" href="#" target="_blank" rel="noopener" aria-disabled="true"><Fragment set:html={icWhats} />Pedir pelo WhatsApp</a>
         <p class="nota">A mensagem abre pronta no WhatsApp; é só enviar.</p>
         <p class="nota alerta nota-num" hidden>Prévia: o número da revendedora ainda não foi cadastrado; o WhatsApp vai pedir para escolher o contato.</p>
-      </footer>
+      </div>
     </div>
   </div>
 
-  <script type="application/json" id="dados" set:html={JSON.stringify(dadosCliente)} />
+  <script type="application/json" id="dados" set:html={jsonParaScript(dadosCliente)} />
   <script>
     import '../scripts/main';
   </script>

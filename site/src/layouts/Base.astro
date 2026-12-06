@@ -1,7 +1,13 @@
 ---
 import '../styles/global.css';
+import site from '../data/site.json';
 interface Props { titulo: string; descricao: string; cor: string; preload?: string }
 const { titulo, descricao, cor, preload } = Astro.props;
+// Variáveis de build (scripts/comum.mjs → configPublicacao): sem ADP_INDEXAR=1 o HTML sai com noindex.
+const { url, indexar } = site.publicacao;
+const pagina = url ? `${url}/` : '';
+const imagem = url ? `${url}/assets/marca/og-atelie-1200x630.jpg` : '';
+const nomeSite = 'Ateliê Doce Presente';
 ---
 <!doctype html>
 <html lang="pt-BR" style={`--flav:${cor}`}>
@@ -11,7 +17,25 @@ const { titulo, descricao, cor, preload } = Astro.props;
     <title>{titulo}</title>
     <meta name="description" content={descricao} />
     <meta name="theme-color" content={cor} />
-    <meta name="robots" content="noindex" />
+    {!indexar && <meta name="robots" content="noindex" />}
+    {pagina && <link rel="canonical" href={pagina} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content={nomeSite} />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descricao} />
+    {pagina && <meta property="og:url" content={pagina} />}
+    {imagem && <>
+      <meta property="og:image" content={imagem} />
+      <meta property="og:image:type" content="image/jpeg" />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={`${nomeSite}: presentes de chocolate, pedido pelo WhatsApp`} />
+    </>}
+    <meta name="twitter:card" content={imagem ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={titulo} />
+    <meta name="twitter:description" content={descricao} />
+    {imagem && <meta name="twitter:image" content={imagem} />}
     <link rel="preload" href="/fonts/fraunces-soft.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/outfit-400.woff2" as="font" type="font/woff2" crossorigin />
     {preload && <link rel="preload" href={preload} as="image" type="image/webp" />}

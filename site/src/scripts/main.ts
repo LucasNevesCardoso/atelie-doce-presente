@@ -6,7 +6,7 @@ import { aplicarPrecos, buscarPrecos, EVENTO_PRECOS } from './preco';
 import { iniciarPorDentro, type Enfeite } from './pordentro';
 import { iniciarCesta } from './cesta';
 
-interface Dados { produtos: Produto[]; contato: { whatsapp: string }; atlas: Atlas | null; enfeites: Enfeite[] }
+interface Dados { produtos: Produto[]; contato: { whatsapp: string }; atlas: Atlas | null; enfeites: Enfeite[]; apiPrecos: string }
 const dados: Dados = JSON.parse(document.getElementById('dados')!.textContent!);
 const destaques = dados.produtos.filter((p) => p.destaque).sort((a, b) => a.destaque - b.destaque);
 const porSku = new Map(dados.produtos.map((p) => [p.sku, p]));
@@ -30,8 +30,8 @@ const arteSku = (sku: string) => arte(porSku.get(sku)!);
 const pedido = iniciarPedido(dados.produtos, dados.contato.whatsapp, arte);
 iniciarCatalogo(pedido, arteSku);
 
-// ---------- preços importados no painel (/api/precos); sem backend, fica "consulte" ----------
-buscarPrecos(import.meta.env.PUBLIC_API_URL ?? '').then((lista) => {
+// ---------- preços importados no painel administrativo (/api/precos); sem ADP_API_PRECOS no build, nenhuma chamada ----------
+buscarPrecos(dados.apiPrecos).then((lista) => {
   if (!aplicarPrecos(dados.produtos, lista)) return;
   mostrarPrecosNoCatalogo(porSku);
   document.dispatchEvent(new Event(EVENTO_PRECOS));

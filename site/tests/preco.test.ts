@@ -74,8 +74,15 @@ describe('buscarPrecos', () => {
     assert.equal(lista.length, 1);
   });
   it('falha em silêncio (404, rede fora, JSON inválido)', async () => {
-    assert.deepEqual(await buscarPrecos('', resposta(404, {})), []);
-    assert.deepEqual(await buscarPrecos('', (async () => { throw new TypeError('offline'); }) as unknown as typeof fetch), []);
-    assert.deepEqual(await buscarPrecos('', (async () => new Response('<html>')) as unknown as typeof fetch), []);
+    const base = 'https://api.exemplo.com';
+    assert.deepEqual(await buscarPrecos(base, resposta(404, {})), []);
+    assert.deepEqual(await buscarPrecos(base, (async () => { throw new TypeError('offline'); }) as unknown as typeof fetch), []);
+    assert.deepEqual(await buscarPrecos(base, (async () => new Response('<html>')) as unknown as typeof fetch), []);
+  });
+  it('sem API configurada no build: não faz nenhuma chamada', async () => {
+    let chamadas = 0;
+    const buscar = (async () => { chamadas++; return new Response('{}'); }) as unknown as typeof fetch;
+    assert.deepEqual(await buscarPrecos('', buscar), []);
+    assert.equal(chamadas, 0);
   });
 });

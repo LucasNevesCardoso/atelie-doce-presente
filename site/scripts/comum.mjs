@@ -29,6 +29,33 @@ export function lerCsv(texto) {
   return resto.map((l) => Object.fromEntries(cab.map((k, i) => [k.trim(), (l[i] ?? '').trim()])));
 }
 
+// Endereço https sem usuário, busca nem âncora (http só para localhost/127.0.0.1). Vazio → ''; inválido → null.
+function endereco(valor) {
+  const v = String(valor ?? '').trim();
+  if (!v) return '';
+  let u;
+  try { u = new URL(v); } catch { return null; }
+  const local = u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname);
+  if ((u.protocol !== 'https:' && !local) || u.username || u.password || u.search || u.hash) return null;
+  return u.origin + u.pathname.replace(/\/+$/, '');
+}
+
+// Variáveis de build da publicação:
+//   ADP_SITE_URL   endereço público do site (canonical, og:url, og:image). Vazio: sem essas tags.
+//   ADP_INDEXAR=1  só no build de produção; sem ele o HTML sai com noindex.
+//   ADP_API_PRECOS endereço da API de preços. Vazio: o site não busca preços (fica "consulte").
+export function configPublicacao(env = process.env) {
+  const erros = [], avisos = [];
+  let url = endereco(env.ADP_SITE_URL), apiPrecos = endereco(env.ADP_API_PRECOS);
+  if (url === null) { erros.push('ADP_SITE_URL inválida: use https://dominio'); url = ''; }
+  if (apiPrecos === null) { erros.push('ADP_API_PRECOS inválida: use https://endereco-da-api'); apiPrecos = ''; }
+  const pedeIndexar = env.ADP_INDEXAR === '1';
+  if (pedeIndexar && !url) erros.push('ADP_INDEXAR=1 pede ADP_SITE_URL (endereço de produção)');
+  if (!url) avisos.push('ADP_SITE_URL vazia: sem canonical, og:url e og:image');
+  if (!apiPrecos) avisos.push('ADP_API_PRECOS vazia: o site não busca preços');
+  return { publicacao: { url, indexar: pedeIndexar && !!url, apiPrecos }, erros, avisos };
+}
+
 // Arquivos listados na 1ª coluna de uma tabela Markdown de registro (fontes.md / FONTES.md).
 export function arquivosRegistrados(texto) {
   const s = new Set();
