@@ -1,0 +1,37 @@
+# Como rodar e publicar
+
+Pasta: `$OPERACAO/site/` · Node 22+ · `npm install` uma vez.
+
+| Comando | O que faz |
+|---|---|
+| `npm run assets` | copia de `../conteudo/fotos/oficiais/` para `src/assets/` só as fotos do catálogo ativo e as texturas registradas em `fontes.md`, e gera `src/assets/FONTES.md`. Rode quando a temporada ou as fotos mudarem e faça commit do resultado |
+| `npm run dev` | gera os dados e abre em http://localhost:4321 |
+| `npm run build` | gera `src/data/site.json`, monta `dist/` e roda a trava de marca (`scripts/checar.mjs`: "oficial", "cacaushow" em domínio/@, "grátis", "sorteio", link encurtado, arquivo > 1 MB) |
+| `..\.venv\Scripts\python scripts\capturas.py [URL]` | capturas 390×844, 1440×900, 320, 844×390, 768×1024 em `capturas/` + relatório (render, rolagem horizontal, fontes, erros) |
+
+## Trocar dados
+
+- **Produtos da temporada**: `dados/catalogo-<temporada>.csv` (sku igual ao de `../dados/precos-aprovados.csv`; `destaque` 1–5 = ordem no hero; `foto` = caminho a partir de `../conteudo/fotos/oficiais/`, só vale se estiver em `fontes.md`; depois rode `npm run assets`). O build lê as imagens de `src/assets/` e junta tudo num atlas só (`public/assets/gerado/fotos.webp`, gerado no build e fora do git) por causa do limite de arquivos da prévia.
+- **Modo teste de fotos**: `ADP_FOTOS_TESTE=1 npm run build` aceita foto sem registro, mas a trava (`checar.mjs`) recusa publicar esse build.
+- **Temporada ativa**: `dados/temporada.json` → `dados/temporadas/<id>.json` (textos, prazo, cor base). Tire `"prevista": true` quando for para produção.
+- **Preço**: só `../dados/precos-aprovados.csv` com `valido_ate` vigente e `aprovado_por` preenchido; senão aparece "consulte".
+- **WhatsApp**: `../dados/contato.md` (55 + DDD + número) ou, no build da Cloudflare, as variáveis `ADP_WHATSAPP`, `ADP_HORARIO` e `ADP_INSTAGRAM`. Vazio = o botão abre o WhatsApp para escolher o contato.
+
+## Publicar
+
+- Prévia: site do OpenBot (`dist/`, limite 20 arquivos / 2 MB / 1 MB por arquivo), com `openbot.replace_site`.
+- Posts do Instagram aprovados: JPEGs em `public/assets/posts/<pasta-do-post>/`; saem junto na prévia (URL pública `/assets/posts/<pasta>/<arquivo>.jpg`) e na produção. Contam no limite de 20 arquivos / 2 MB da prévia. Sem `.md` dentro de `public/`.
+- Produção: Cloudflare Pages (`dist/`), só depois da aprovação do responsável pela loja (domínio e conta).
+
+## Onde ficam as imagens (nunca soltas)
+
+| Pasta | O quê | No git |
+|---|---|---|
+| `src/assets/produtos/<temporada>/` | recortes das fotos dos produtos (cópia byte a byte) | sim |
+| `src/assets/texturas/` | enfeites da animação (ilustrações próprias) | sim |
+| `src/assets/FONTES.md` | origem de cada imagem acima | sim |
+| `public/assets/marca/` | logo Cacau Show original e favicon do Ateliê | sim |
+| `public/assets/posts/<pasta-do-post>/` | JPEGs dos posts do Instagram (URL `/assets/posts/...`) | sim |
+| `public/assets/gerado/` | atlas `fotos.webp` montado no build | não |
+
+O teste `tests/assets.test.ts` reprova imagem fora dessas pastas ou sem registro.

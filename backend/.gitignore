@@ -1,0 +1,17 @@
+# credenciais e configuração local
+.env
+.env.*
+!.env.example
+
+# banco de dados local
+dados/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# dependências, logs e temporários
+node_modules/
+logs/
+*.log
+coverage/

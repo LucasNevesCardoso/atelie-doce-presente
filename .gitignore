@@ -1,4 +1,33 @@
-.sass-cache/
-*.css.map
-*.sass.map
-*.scss.map
+# Repositório público: só o código do site, do backend e do painel.
+# O resto da pasta (operação, agentes, leads, financeiro, dados, conteúdo) nunca entra.
+/*
+!/.gitignore
+!/.github/
+!/backend/
+!/painel/
+!/site/
+
+# credenciais e dados locais, em qualquer pasta
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.pem
+*.key
+node_modules/
+dist/
+.astro/
+logs/
+*.log
+
+# documentos internos, relatórios de QA (achados de segurança) e arquivos gerados no build
+/site/BRIEF.md
+/site/PLANO.md
+/site/referencias/
+/site/capturas/
+/site/qa/
+/site/public/assets/gerado/
+/site/src/data/site.json
