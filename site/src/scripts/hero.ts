@@ -5,17 +5,12 @@ import { reduz, clamp, lerp, glide, entrada, bezier, tween, claro, easeInOut, ty
 import { palco, cardEstado } from './palco';
 import { EVENTO_PRECOS, precoHtml } from './preco';
 import { escapar, letras } from './html';
+import { layoutArco, centroY, passoPx, ehFone, unidade, mod, type Est, type Colocada, type Quadro } from './arco';
 
-export interface Est { x: number; y: number; h: number; rz: number; ry: number; rx?: number; z: number; op: number; sx?: number; sy?: number }
-export interface Colocada { j: number; prod: number; e: Est }
 export interface Render { tipo: 'gl' | 'dom'; resize(): void; desenhar(l: Colocada[]): void; hit(x: number, y: number): number | null; mostrar(v: boolean): void }
 export interface ArteGL { frente: HTMLCanvasElement; verso: HTMLCanvasElement; cor: string; foto: boolean; pw: number; ph: number }
 
-// |k|: dx, dy, altura, rz, ry (unidades u, graus)
-const SLOTS = [[0, 0, 430, 0, 0], [245, 24, 330, 4, 16], [452, 44, 312, 8, 26], [660, 80, 296, 12, 34], [860, 118, 280, 15, 40]];
-const HS = 0.86;
 const POOL = 11;
-const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 export interface Hero { atual(): Produto; rectCentro(): DOMRect | null; arte(i: number): string; verso(i: number): string; tipo(): 'gl' | 'dom'; entrar(): void }
 
@@ -48,7 +43,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
 
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
   await Promise.all(['800 40px Fraunces', '700 20px Outfit', '400 14px Outfit', 'italic 30px Instrument'].map((f) => document.fonts.load(f).catch(() => null)));
-  const fone0 = innerWidth < 820;
+  const fone0 = ehFone(innerWidth);
   const W = fone0 ? 384 : 512;
   const artes: ArteGL[] = destaques.map((p) => {
     const foto = !!(p.foto && atlas);
@@ -77,32 +72,16 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
   let ultimoLayout: Colocada[] = [];
   let atualIdx = 0;
 
-  function layout(now: number): Colocada[] {
-    const r = sec.getBoundingClientRect();
-    const vw = innerWidth, H = r.height, fone = vw < 820;
-    const u = fone ? Math.min(vw / 560, H / 1000) : Math.min(vw / 1440, innerHeight / 900);
-    const spread = fone ? 1.02 : 1;
-    const cx = vw / 2, cy = r.top + (fone ? (H < 700 ? 0.37 : 0.4) * H : H / 2 - 78 * u);
-    const base = Math.floor(pos), out: Colocada[] = [];
-    for (let j = base - 5; j <= base + 5; j++) {
-      const k = j - pos, a = Math.min(Math.abs(k), 4), i = Math.floor(a), f = a - i;
-      const A = SLOTS[i], B = SLOTS[Math.min(i + 1, 4)];
-      const s = Math.sign(k) || 0;
-      const v = (n: number) => lerp(A[n], B[n], f);
-      const b = reduz ? 0 : Math.sin((now / 4600) * Math.PI * 2 + 1.37 * j);
-      const op = Math.abs(k) <= 3.3 ? 1 : clamp(1 - (Math.abs(k) - 3.3) / 0.6);
-      out.push({
-        j, prod: mod(j, N),
-        e: {
-          x: cx + s * v(0) * u * spread,
-          y: cy + v(1) * u - (0.5 * b + 0.5) * 9 * u,
-          h: v(2) * u * HS, rz: s * v(3) + 0.4 * b, ry: s * v(4), z: -Math.abs(k) * 34 * u, op,
-        },
-      });
-    }
-    out.sort((p, q) => Math.abs(q.j - pos) - Math.abs(p.j - pos));
-    return out;
+  const largura = artes.map((a) => a.pw / BH);
+  // celular: espaço livre para a caixa ativa, entre o contador/Auto e o texto do produto (lido no resize e na troca de título)
+  const texto = sec.querySelector<HTMLElement>('.hero-txt')!;
+  let faixa: Quadro['faixa'];
+  function lerFaixa() {
+    if (!ehFone(innerWidth)) { faixa = undefined; return; }
+    const topo = sec.getBoundingClientRect().top;
+    faixa = { teto: Math.max(cont.getBoundingClientRect().bottom, autoBtn.getBoundingClientRect().bottom) - topo + 8, piso: texto.getBoundingClientRect().top - topo - 8 };
   }
+  const medidas = (r: DOMRect, now = 0): Quadro => ({ vw: innerWidth, vh: innerHeight, H: r.height, top: r.top, now, parado: reduz, faixa });
 
   // ---------- caixa viajante (só WebGL) ----------
   function limparLive() { live?.classList.remove('live'); live = null; }
@@ -136,7 +115,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
     const p3 = p1 > 0 && cat ? clamp((vh - cat.getBoundingClientRect().top) / (0.7 * vh)) : 0;
     let viaja = false, novoLive: HTMLElement | null = null;
     if (naTela || p1 > 0) {
-      const lista = layout(now);
+      const lista = layoutArco(pos, largura, medidas(r, now));
       if (p1 > 0) {
         const jc = Math.round(alvo);
         const cur = lista.find((l) => l.j === jc)!;
@@ -157,6 +136,9 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
     if (novoLive !== live) { live?.classList.remove('live'); novoLive?.classList.add('live'); live = novoLive; }
     render!.mostrar(naTela || viaja);
     if (revealAnim) passoReveal(now, r);
+    // nunca fica parado entre dois produtos: gesto perdido pelo navegador (sem pointerup/pointercancel) ou animação interrompida
+    if (arrastando && now - pt > 1500) largar();
+    if (entrou && !apertado && (!tw || tw.done) && Math.abs(pos - alvo) > 1e-3) ir(Math.round(pos));
     if (auto && entrou && !arrastando && p1 < 0.02 && visivel >= 0.6 && document.visibilityState === 'visible' && now - ultimo > 3200) {
       ultimo = now; ir(alvo + 1);
     }
@@ -167,9 +149,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
   function passoReveal(now: number, r: DOMRect) {
     if (!revealAnim) return;
     const t = clamp((now - revealAnim.t0) / 420);
-    const fone = innerWidth < 820;
-    const u = fone ? Math.min(innerWidth / 560, r.height / 1000) : Math.min(innerWidth / 1440, innerHeight / 900);
-    const cx = innerWidth / 2, cy = fone ? (r.height < 700 ? 0.37 : 0.4) * r.height : r.height / 2 - 78 * u;
+    const cx = innerWidth / 2, cy = centroY(medidas(r));
     const R = 1.45 * Math.max(Math.hypot(cx, cy), Math.hypot(cx, r.height - cy));
     const rad = R * glide(t), fe = Math.max(60, 0.35 * rad);
     const m = `radial-gradient(circle at ${cx}px ${cy}px, #000 ${Math.max(0, rad - fe)}px, transparent ${rad}px)`;
@@ -197,7 +177,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
   }
   const medidor = document.createElement('canvas');
   function ajustarTitulo() {
-    const fone = innerWidth < 820;
+    const fone = ehFone(innerWidth);
     const p = destaques[atualIdx];
     const ctx = medidor.getContext('2d')!;
     ctx.font = '800 100px Fraunces';
@@ -206,10 +186,11 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
       const base = Math.min(60, Math.max(36, innerWidth * 0.11));
       titulo.style.fontSize = Math.min(base, ((innerWidth - 36) * 100) / maior) + 'px';
     } else {
-      const u = Math.min(innerWidth / 1440, innerHeight / 900);
+      const u = unidade({ vw: innerWidth, vh: innerHeight, H: innerHeight });
       const w = ctx.measureText(p.curto).width;
       titulo.style.fontSize = Math.min(92 * u, (780 * u * 100) / w) + 'px';
     }
+    lerFaixa();
   }
   function trocarTitulo(txt: string, dir: number) {
     const velhas = [...titulo.querySelectorAll<HTMLElement>('.camada')];
@@ -269,12 +250,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
   }
 
   // arrastar / tocar
-  let arrastando = false, x0 = 0, pos0 = 0, px = 0, pt = 0, vel = 0, apertado = false, idPtr = -1;
-  const slotPx = () => {
-    const fone = innerWidth < 820, r = sec.getBoundingClientRect();
-    const u = fone ? Math.min(innerWidth / 560, r.height / 1000) : Math.min(innerWidth / 1440, innerHeight / 900);
-    return 245 * u * (fone ? 1.02 : 1);
-  };
+  let arrastando = false, x0 = 0, pos0 = 0, px = 0, pt = 0, vel = 0, apertado = false, idPtr = -1, passo = 1;
   arc.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     apertado = true; idPtr = e.pointerId; x0 = px = e.clientX; pt = performance.now(); pos0 = pos; vel = 0; ultimo = performance.now();
@@ -286,32 +262,39 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
     }
     const dx = e.clientX - x0;
     if (!arrastando && Math.abs(dx) > 6) {
-      arrastando = true; tw?.cancel(); arc.setPointerCapture(idPtr); document.body.classList.add('dragging'); pos0 = pos; x0 = e.clientX;
+      arrastando = true; tw?.cancel(); document.body.classList.add('dragging'); pos0 = pos; x0 = e.clientX;
+      passo = passoPx(medidas(sec.getBoundingClientRect()), largura, Math.round(pos));
+      try { arc.setPointerCapture(idPtr); } catch { largar(); return; } // o navegador já entregou o gesto à rolagem
     }
     if (arrastando) {
       const now = performance.now();
-      const nv = -(e.clientX - px) / slotPx() / Math.max(1, now - pt);
+      const nv = -(e.clientX - px) / passo / Math.max(1, now - pt);
       vel = lerp(vel, nv, 0.4); px = e.clientX; pt = now;
-      pos = pos0 - (e.clientX - x0) / slotPx();
+      pos = pos0 - (e.clientX - x0) / passo;
       ultimo = now;
+      // o título e o contador acompanham a caixa que está no centro
+      trocar(mod(Math.round(pos), N), nv >= 0 ? 1 : -1);
     }
   });
+  /** Fim do arrasto: encaixa no produto mais próximo (com o embalo do dedo). */
+  function largar() {
+    apertado = false; arrastando = false; document.body.classList.remove('dragging');
+    const para = Math.round(pos + clamp(vel * 220, -2, 2));
+    ir(para, Math.max(380, 650 * Math.min(1, Math.abs(para - pos) + 0.35)));
+  }
   const soltar = (cancel: boolean) => (e: PointerEvent) => {
     if (!apertado) return;
-    apertado = false;
-    if (arrastando) {
-      arrastando = false; document.body.classList.remove('dragging');
-      if (cancel && Math.abs(pos - Math.round(pos)) < 0.02) return;
-      const para = Math.round(pos + clamp(vel * 220, -2, 2));
-      ir(para, Math.max(380, 650 * Math.min(1, Math.abs(para - pos) + 0.35)));
-    } else if (!cancel) {
-      const j = render!.hit(e.clientX, e.clientY);
+    if (arrastando) largar();
+    else {
+      apertado = false;
+      const j = cancel ? null : render!.hit(e.clientX, e.clientY);
       if (j !== null && j !== Math.round(alvo)) ir(j);
     }
     ultimo = performance.now();
   };
   arc.addEventListener('pointerup', soltar(false));
   arc.addEventListener('pointercancel', soltar(true));
+  arc.addEventListener('lostpointercapture', () => { if (arrastando) largar(); });
   document.getElementById('proximo')!.addEventListener('click', () => { ultimo = performance.now(); ir(alvo + 1); });
   addEventListener('keydown', (e) => {
     if (visivel < 0.5 || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable]')) return;
@@ -347,6 +330,7 @@ export async function iniciarHero(destaques: Produto[], aoTrocar: (p: Produto) =
       sec.classList.add('in');
       entrou = true; ultimo = performance.now();
       if (reduz) { pos = 0; return; }
+      tw?.cancel();
       tw = tween(1700, entrada, (v) => { pos = lerp(-2.6, 0, v); });
     },
   };
