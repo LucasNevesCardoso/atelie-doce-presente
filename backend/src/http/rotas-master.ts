@@ -1,7 +1,7 @@
 // API do painel: tudo em /master/api/*. Só a rota de login funciona sem sessão.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AnaliseImportacao } from '../aplicacao/analisar-importacao.ts';
-import type { Autenticacao } from '../aplicacao/autenticacao.ts';
+import { ACAO_LOGIN, type Autenticacao } from '../aplicacao/autenticacao.ts';
 import type { Administrador } from '../aplicacao/portas.ts';
 import type { ServicoPrecos } from '../aplicacao/precos.ts';
 import { ErroHttp, ipDe, lerCookies, lerJson, mesmaOrigem, textoDoCampo } from './requisicao.ts';
@@ -19,6 +19,8 @@ export interface OpcoesMaster {
   readonly precos: ServicoPrecos;
   readonly cookieSeguro: boolean;
   readonly sessaoHoras: number;
+  /** Chave pública do Turnstile para o painel desenhar o captcha; null = sem captcha. */
+  readonly chaveSiteCaptcha: string | null;
 }
 
 interface Pedido {
@@ -54,10 +56,17 @@ export function criarApiMaster(op: OpcoesMaster) {
           usuario: textoDoCampo(corpo, 'usuario'),
           senha: textoDoCampo(corpo, 'senha'),
           origem: ipDe(req),
+          captcha: textoDoCampo(corpo, 'captcha'),
         });
         json(res, 200, { usuario: sessao.administrador.usuario }, {
           'Set-Cookie': cookieSessao(sessao.token, Math.round(op.sessaoHoras * 3600)),
         });
+      },
+    },
+    'GET captcha': {
+      publica: true,
+      async atender({ res }) {
+        json(res, 200, { chaveSite: op.chaveSiteCaptcha, acao: ACAO_LOGIN });
       },
     },
     'GET sessao': {

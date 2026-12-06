@@ -29,6 +29,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, .botao:focus-within 
 label { font-size: .9rem; font-weight: 600; color: var(--marrom); }
 input:not([type=file]) { font: inherit; padding: 11px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); margin-bottom: 8px; }
 .login .botao { margin-top: 6px; }
+.login .botao:disabled { opacity: .55; cursor: not-allowed; }
+.captcha { min-height: 65px; margin: 4px 0; }
 
 /* Botões */
 .botao { font: inherit; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;

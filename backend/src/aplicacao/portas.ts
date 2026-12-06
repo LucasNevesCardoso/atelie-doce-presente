@@ -62,6 +62,11 @@ export interface Tokens {
   hash(token: string): string;
 }
 
+/** Captcha: confere com o provedor se a resposta do navegador veio de uma pessoa. */
+export interface VerificadorHumano {
+  verificar(resposta: string, ip: string): Promise<boolean>;
+}
+
 export interface PrecoNoPainel {
   readonly sku: string;
   readonly nome: string;

@@ -2,7 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { criarAplicacao, type Aplicacao } from '../src/app.ts';
-import type { Catalogo, ProdutoCatalogo, Relogio } from '../src/aplicacao/portas.ts';
+import type { Catalogo, ProdutoCatalogo, Relogio, VerificadorHumano } from '../src/aplicacao/portas.ts';
 import type { Configuracao } from '../src/config.ts';
 import { repositoriosSqlite } from '../src/infra/sqlite/repositorios.ts';
 
@@ -33,6 +33,8 @@ export const PRODUTOS: readonly ProdutoCatalogo[] = [
 
 export const USUARIO = 'admin';
 export const SENHA = 'senha-de-teste-bem-longa';
+/** Resposta de captcha que o verificador falso dos testes aceita. */
+export const CAPTCHA_OK = 'humano-ok';
 
 export function configuracaoDeTeste(extra: Partial<Configuracao> = {}): Configuracao {
   return {
@@ -41,6 +43,7 @@ export function configuracaoDeTeste(extra: Partial<Configuracao> = {}): Configur
     admin: { usuario: USUARIO, senha: SENHA },
     sessaoHoras: 8,
     cookieSeguro: false,
+    captcha: null,
     banco: { tipo: 'sqlite', caminho: ':memory:' },
     catalogoCsv: null,
     pastaPainel: fileURLToPath(new URL('./fixtures/painel', import.meta.url)),
@@ -62,7 +65,7 @@ export interface ServidorDeTeste {
 }
 
 /** Sobe o servidor de verdade numa porta livre, com SQLite em memória. */
-export async function subirServidor(extra: Partial<Configuracao> = {}): Promise<ServidorDeTeste> {
+export async function subirServidor(extra: Partial<Configuracao> = {}, verificadorHumano?: VerificadorHumano): Promise<ServidorDeTeste> {
   const relogio = relogioDeTeste();
   const erros: unknown[] = [];
   const app = await criarAplicacao(configuracaoDeTeste(extra), {
@@ -70,6 +73,7 @@ export async function subirServidor(extra: Partial<Configuracao> = {}): Promise<
     catalogo: catalogoDeTeste(PRODUTOS),
     repositorios: repositoriosSqlite(':memory:'),
     registrarErro: (e) => erros.push(e),
+    verificadorHumano,
   });
   await new Promise<void>((ok) => app.servidor.listen(0, '127.0.0.1', ok));
   const { port } = app.servidor.address() as AddressInfo;
@@ -89,7 +93,7 @@ export async function subirServidor(extra: Partial<Configuracao> = {}): Promise<
   return {
     app, relogio, base, erros, pedir,
     async entrar(usuario = USUARIO, senha = SENHA) {
-      const r = await pedir('/master/api/sessao', { method: 'POST', json: { usuario, senha } });
+      const r = await pedir('/master/api/sessao', { method: 'POST', json: { usuario, senha, captcha: CAPTCHA_OK } });
       if (r.status !== 200) throw new Error(`login falhou: ${r.status}`);
       return (r.headers.get('set-cookie') ?? '').split(';')[0]!;
     },

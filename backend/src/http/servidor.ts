@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Autenticacao } from '../aplicacao/autenticacao.ts';
 import { ErroImportacaoRecusada, type ServicoPrecos } from '../aplicacao/precos.ts';
-import { ErroConcorrencia, ErroMuitasTentativas, ErroNaoAutenticado, ErroValidacao } from '../dominio/erros.ts';
+import { ErroCaptcha, ErroConcorrencia, ErroMuitasTentativas, ErroNaoAutenticado, ErroValidacao } from '../dominio/erros.ts';
 import { lerEstatico } from './estaticos.ts';
 import { ErroHttp } from './requisicao.ts';
 import { CABECALHOS_MASTER, CABECALHOS_SITE, enviar, enviarJson, enviarVazio, type Cabecalhos } from './respostas.ts';
@@ -12,6 +12,7 @@ export interface DependenciasServidor {
   readonly precos: ServicoPrecos;
   readonly cookieSeguro: boolean;
   readonly sessaoHoras: number;
+  readonly chaveSiteCaptcha: string | null;
   readonly pastaPainel: string;
   readonly pastaSite: string | null;
   readonly origensPermitidas: readonly string[];
@@ -77,7 +78,7 @@ export function criarServidor(dep: DependenciasServidor): Server {
 function traduzirErro(erro: unknown): [number, Record<string, unknown>, Cabecalhos] {
   if (erro instanceof ErroImportacaoRecusada) return [422, { erro: erro.message, ...analiseParaJson(erro.analise) }, {}];
   if (erro instanceof ErroHttp) return [erro.status, { erro: erro.message }, {}];
-  if (erro instanceof ErroValidacao) return [400, { erro: erro.message }, {}];
+  if (erro instanceof ErroValidacao || erro instanceof ErroCaptcha) return [400, { erro: erro.message }, {}];
   if (erro instanceof ErroNaoAutenticado) return [401, { erro: erro.message }, {}];
   if (erro instanceof ErroConcorrencia) return [409, { erro: erro.message }, {}];
   if (erro instanceof ErroMuitasTentativas) {

@@ -17,6 +17,7 @@ async function iniciar(): Promise<void> {
     console.log(`Preços (API):  ${endereco}/api/precos`);
     if (config.pastaSite) console.log(`Site:          ${endereco}/`);
     console.log(`Banco:         ${config.banco.tipo}`);
+    console.log(`Captcha:       ${config.captcha ? 'Turnstile' : 'DESLIGADO (só para uso local)'}`);
   });
 
   const encerrar = () => {

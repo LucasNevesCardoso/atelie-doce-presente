@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { lerXlsx, escreverXlsx } from '../../src/compartilhado/xlsx.ts';
-import { SENHA, subirServidor, USUARIO, type ServidorDeTeste } from '../apoio.ts';
+import { CAPTCHA_OK, SENHA, subirServidor, USUARIO, type ServidorDeTeste } from '../apoio.ts';
 
 const HORA = 3600 * 1000;
 const csv = (...linhas: string[]) => ['codigo;preco_venda;valido_ate', ...linhas].join('\n');
@@ -79,6 +79,70 @@ describe('painel /master: páginas e cabeçalhos', () => {
   });
 });
 
+describe('captcha no login', () => {
+  let s: ServidorDeTeste;
+  let conferidos: Array<{ resposta: string; ip: string }>;
+  const CHAVE_SITE = '0x4AAAAAAAchave-publica-de-teste';
+  beforeEach(async () => {
+    conferidos = [];
+    s = await subirServidor({ captcha: { chaveSite: CHAVE_SITE, chaveSecreta: 'nao-usada-com-verificador-falso', exigirAcao: true } }, {
+      async verificar(resposta, ip) { conferidos.push({ resposta, ip }); return resposta === CAPTCHA_OK; },
+    });
+  });
+  const fechar = () => s.fechar();
+  const tentar = (corpo: Record<string, unknown>) => s.pedir('/master/api/sessao', { method: 'POST', json: corpo });
+
+  it('o painel recebe só a chave pública e a ação', async (t) => {
+    t.after(fechar);
+    const r = await s.pedir('/master/api/captcha');
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { chaveSite: CHAVE_SITE, acao: 'login' });
+  });
+
+  it('a CSP do painel libera só o domínio do captcha', async (t) => {
+    t.after(fechar);
+    const csp = (await s.pedir('/master')).headers.get('content-security-policy') ?? '';
+    assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com;/);
+    assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com;/);
+  });
+
+  it('sem captcha ou com captcha inválido: 400, mesmo com a senha certa', async (t) => {
+    t.after(fechar);
+    for (const captcha of [undefined, '', 'resposta-de-robo']) {
+      const r = await tentar({ usuario: USUARIO, senha: SENHA, captcha });
+      assert.equal(r.status, 400, String(captcha));
+      assert.match(((await r.json()) as { erro: string }).erro, /robô/);
+      assert.equal(r.headers.get('set-cookie'), null);
+    }
+  });
+
+  it('captcha válido e senha certa: entra; o IP vai junto para o provedor', async (t) => {
+    t.after(fechar);
+    const r = await tentar({ usuario: USUARIO, senha: SENHA, captcha: CAPTCHA_OK });
+    assert.equal(r.status, 200);
+    assert.deepEqual(conferidos.at(-1), { resposta: CAPTCHA_OK, ip: '127.0.0.1' });
+  });
+
+  it('captcha válido e senha errada: 401 (o captcha não libera nada sozinho)', async (t) => {
+    t.after(fechar);
+    assert.equal((await tentar({ usuario: USUARIO, senha: 'errada', captcha: CAPTCHA_OK })).status, 401);
+  });
+
+  it('robô que erra o captcha também esbarra no limite de tentativas', async (t) => {
+    t.after(fechar);
+    for (let i = 0; i < 5; i++) assert.equal((await tentar({ usuario: USUARIO, senha: SENHA, captcha: 'x' })).status, 400);
+    assert.equal((await tentar({ usuario: USUARIO, senha: SENHA, captcha: CAPTCHA_OK })).status, 429);
+  });
+
+  it('bloqueado pelo limite: nem consulta o provedor', async (t) => {
+    t.after(fechar);
+    for (let i = 0; i < 5; i++) await tentar({ usuario: USUARIO, senha: SENHA, captcha: 'x' });
+    const antes = conferidos.length;
+    await tentar({ usuario: USUARIO, senha: SENHA, captcha: CAPTCHA_OK });
+    assert.equal(conferidos.length, antes);
+  });
+});
+
 describe('login e sessão', () => {
   let s: ServidorDeTeste;
   beforeEach(async () => { s = await subirServidor(); });
@@ -151,7 +215,7 @@ describe('login e sessão', () => {
 
   it('o limite é por IP: quem só sabe o usuário não trava o administrador', async (t) => {
     t.after(fechar);
-    const entrar = (senha: string, origem: string) => s.app.autenticacao.entrar({ usuario: USUARIO, senha, origem });
+    const entrar = (senha: string, origem: string) => s.app.autenticacao.entrar({ usuario: USUARIO, senha, origem, captcha: CAPTCHA_OK });
     for (let i = 0; i < 5; i++) await assert.rejects(entrar('errada', '203.0.113.9'));
     await assert.rejects(entrar(SENHA, '203.0.113.9'), /Muitas tentativas/);
     assert.equal((await entrar(SENHA, '198.51.100.7')).administrador.usuario, USUARIO);

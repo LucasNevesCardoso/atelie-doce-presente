@@ -9,12 +9,22 @@ export type ConfiguracaoBanco =
   | { readonly tipo: 'supabase'; readonly url: string; readonly chaveSecreta: string }
   | { readonly tipo: 'sqlite'; readonly caminho: string };
 
+/** Captcha do login (Cloudflare Turnstile). A chave do site é pública; a secreta fica só aqui. */
+export interface ConfiguracaoCaptcha {
+  readonly chaveSite: string;
+  readonly chaveSecreta: string;
+  /** Produção: a resposta do Cloudflare precisa trazer a ação "login" (só as chaves de teste não trazem). */
+  readonly exigirAcao: boolean;
+}
+
 export interface Configuracao {
   readonly host: string;
   readonly porta: number;
   readonly admin: { readonly usuario: string; readonly senha: string };
   readonly sessaoHoras: number;
   readonly cookieSeguro: boolean;
+  /** null = sem captcha (só fora de produção). */
+  readonly captcha: ConfiguracaoCaptcha | null;
   readonly banco: ConfiguracaoBanco;
   readonly catalogoCsv: string | null;
   readonly pastaPainel: string;
@@ -54,12 +64,18 @@ export function lerConfiguracao(env: NodeJS.ProcessEnv = process.env): Configura
   const sessaoHoras = Number(ler('SESSAO_HORAS', '8'));
   if (!(sessaoHoras >= 1 && sessaoHoras <= 72)) throw new ErroConfiguracao('SESSAO_HORAS deve ficar entre 1 e 72');
 
+  // Estrito de propósito: um "TRUE" ou "1" digitado em produção não pode desligar o captcha calado.
+  const textoSeguro = ler('COOKIE_SEGURO', 'false').toLowerCase();
+  if (textoSeguro !== 'true' && textoSeguro !== 'false') throw new ErroConfiguracao('COOKIE_SEGURO deve ser true ou false');
+  const cookieSeguro = textoSeguro === 'true';
+
   return {
     host: ler('HOST', '127.0.0.1'),
     porta,
     admin: { usuario: obrigatorio('ADMIN_USUARIO'), senha },
     sessaoHoras,
-    cookieSeguro: ler('COOKIE_SEGURO', 'false') === 'true',
+    cookieSeguro,
+    captcha: lerCaptcha(ler, cookieSeguro),
     banco: lerBanco(ler, obrigatorio),
     catalogoCsv: caminho('CATALOGO_CSV'),
     pastaPainel: caminho('PAINEL_DIST', '../painel/dist') ?? resolve(PASTA_BACKEND, '../painel/dist'),
@@ -67,6 +83,23 @@ export function lerConfiguracao(env: NodeJS.ProcessEnv = process.env): Configura
     origensPermitidas: ler('ORIGENS_PERMITIDAS').split(',').map((o) => o.trim()).filter(Boolean),
     fusoLoja: ler('FUSO_LOJA', 'America/Sao_Paulo'),
   };
+}
+
+/** Chaves públicas de teste do Turnstile começam assim (1x sempre aprova, 2x sempre recusa, 3x...). */
+const PREFIXO_CHAVE_DE_TESTE = /^[1-3]x0{20}/i;
+
+function lerCaptcha(ler: (chave: string) => string, producao: boolean): ConfiguracaoCaptcha | null {
+  const chaveSite = ler('TURNSTILE_CHAVE_SITE');
+  const chaveSecreta = ler('TURNSTILE_CHAVE_SECRETA');
+  if (!chaveSite && !chaveSecreta) {
+    if (producao) throw new ErroConfiguracao('Em produção (COOKIE_SEGURO=true) o login exige captcha: defina TURNSTILE_CHAVE_SITE e TURNSTILE_CHAVE_SECRETA');
+    return null;
+  }
+  if (!chaveSite || !chaveSecreta) throw new ErroConfiguracao('Defina as duas chaves do captcha: TURNSTILE_CHAVE_SITE e TURNSTILE_CHAVE_SECRETA');
+  if (producao && (PREFIXO_CHAVE_DE_TESTE.test(chaveSite) || PREFIXO_CHAVE_DE_TESTE.test(chaveSecreta))) {
+    throw new ErroConfiguracao('As chaves de teste do Turnstile não barram robôs: use as chaves reais em produção');
+  }
+  return { chaveSite, chaveSecreta, exigirAcao: producao };
 }
 
 function lerBanco(ler: (chave: string, padrao?: string) => string, obrigatorio: (chave: string) => string): ConfiguracaoBanco {

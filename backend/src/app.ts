@@ -3,9 +3,10 @@ import type { Server } from 'node:http';
 import { garantirAdministrador } from './aplicacao/administrador-inicial.ts';
 import { criarAutenticacao, type Autenticacao } from './aplicacao/autenticacao.ts';
 import { criarLimiteTentativas } from './aplicacao/limite-tentativas.ts';
-import type { Catalogo, Relogio, Repositorios } from './aplicacao/portas.ts';
+import type { Catalogo, Relogio, Repositorios, VerificadorHumano } from './aplicacao/portas.ts';
 import { criarServicoPrecos, type ServicoPrecos } from './aplicacao/precos.ts';
-import type { Configuracao, ConfiguracaoBanco } from './config.ts';
+import type { Configuracao, ConfiguracaoBanco, ConfiguracaoCaptcha } from './config.ts';
+import { verificadorDesligado, verificadorTurnstile } from './infra/captcha.ts';
 import { carregarCatalogoCsv, catalogoAberto } from './infra/catalogo-csv.ts';
 import { senhasScrypt, tokensAleatorios } from './infra/seguranca.ts';
 import { repositoriosSqlite } from './infra/sqlite/repositorios.ts';
@@ -29,6 +30,13 @@ export interface OpcoesAplicacao {
   readonly catalogo?: Catalogo;
   readonly repositorios?: Repositorios;
   readonly registrarErro?: (erro: unknown) => void;
+  readonly verificadorHumano?: VerificadorHumano;
+}
+
+export function abrirVerificadorHumano(captcha: ConfiguracaoCaptcha | null): VerificadorHumano {
+  return captcha
+    ? verificadorTurnstile({ chaveSecreta: captcha.chaveSecreta, exigirAcao: captcha.exigirAcao })
+    : verificadorDesligado;
 }
 
 export function abrirRepositorios(banco: ConfiguracaoBanco): Repositorios {
@@ -52,6 +60,7 @@ export async function criarAplicacao(config: Configuracao, opcoes: OpcoesAplicac
     tokens: tokensAleatorios,
     relogio,
     limite: criarLimiteTentativas({ maximoFalhas: MAXIMO_FALHAS_LOGIN, janelaMs: JANELA_FALHAS_MS, relogio }),
+    humano: opcoes.verificadorHumano ?? abrirVerificadorHumano(config.captcha),
     duracaoSessaoMs: config.sessaoHoras * 3600 * 1000,
     hashFalso: await senhasScrypt.gerarHash(tokensAleatorios.gerar()),
   });
@@ -63,6 +72,7 @@ export async function criarAplicacao(config: Configuracao, opcoes: OpcoesAplicac
     precos,
     cookieSeguro: config.cookieSeguro,
     sessaoHoras: config.sessaoHoras,
+    chaveSiteCaptcha: config.captcha?.chaveSite ?? null,
     pastaPainel: config.pastaPainel,
     pastaSite: config.pastaSite,
     origensPermitidas: config.origensPermitidas,

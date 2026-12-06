@@ -16,6 +16,14 @@ export class ErroConcorrencia extends Error {
   }
 }
 
+/** A verificação de humano (captcha) do login falhou ou não veio. Vira HTTP 400. */
+export class ErroCaptcha extends Error {
+  override name = 'ErroCaptcha';
+  constructor() {
+    super('Confirme que você não é um robô e tente de novo.');
+  }
+}
+
 /** Muitas tentativas de login seguidas. Vira HTTP 429. */
 export class ErroMuitasTentativas extends Error {
   override name = 'ErroMuitasTentativas';

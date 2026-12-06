@@ -68,6 +68,12 @@ Com `BANCO=sqlite`, o backend usa um arquivo local em `dados/`. Serve para teste
 ## Segurança
 
 - **Login:** a senha é guardada com scrypt. O cookie é HttpOnly, SameSite=Strict e vale só em `/master`. O banco guarda apenas o hash do token.
+- **Captcha no login (Cloudflare Turnstile, gratuito):**
+  - O servidor confere cada resposta no Cloudflare antes de olhar a senha. Sem captcha válido o servidor responde 400, mesmo com a senha certa.
+  - Cada resposta vale uma única tentativa. Se o Cloudflare não responder, o login é recusado.
+  - Chaves no `.env`: `TURNSTILE_CHAVE_SITE` (pública) e `TURNSTILE_CHAVE_SECRETA`. Crie as duas em Cloudflare › Turnstile › Add widget, com o domínio do site.
+  - As chaves de teste do `.env.example` aprovam sempre: servem só para uso local.
+  - Com `COOKIE_SEGURO=true` (produção), o servidor não inicia sem captcha nem com as chaves de teste.
 - **Tentativas de login:** no máximo 5 a cada 15 minutos por IP, contando também as que chegam em paralelo.
   - Atrás de um proxy (Cloudflare, Nginx), todos chegam com o IP do proxy e dividem o mesmo limite.
   - Nesse caso, coloque o limite também no proxy.

@@ -9,11 +9,14 @@ export const CABECALHOS_BASE: Cabecalhos = {
   'Cross-Origin-Opener-Policy': 'same-origin',
 };
 
-/** Painel /master: só recursos do próprio servidor, sem iframe, sem cache, fora de buscadores. */
+/** Único domínio de fora que o painel carrega: o captcha do Cloudflare (script e o quadro dele). */
+const CAPTCHA = 'https://challenges.cloudflare.com';
+
+/** Painel /master: só recursos do próprio servidor (e o captcha), sem iframe, sem cache, fora de buscadores. */
 export const CABECALHOS_MASTER: Cabecalhos = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
-    "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+    `default-src 'self'; script-src 'self' ${CAPTCHA}; frame-src ${CAPTCHA}; style-src 'self'; img-src 'self' data:; ` +
+    "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
   'X-Frame-Options': 'DENY',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
   'Cache-Control': 'no-store',

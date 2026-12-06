@@ -1,12 +1,16 @@
-import { ErroMuitasTentativas, ErroNaoAutenticado, ErroValidacao } from '../dominio/erros.ts';
+import { ErroCaptcha, ErroMuitasTentativas, ErroNaoAutenticado, ErroValidacao } from '../dominio/erros.ts';
 import type { LimiteTentativas } from './limite-tentativas.ts';
-import type { Administrador, Relogio, RepositorioAdministradores, RepositorioSessoes, Senhas, Tokens } from './portas.ts';
+import type {
+  Administrador, Relogio, RepositorioAdministradores, RepositorioSessoes, Senhas, Tokens, VerificadorHumano,
+} from './portas.ts';
 
 export interface Credenciais {
   readonly usuario: string;
   readonly senha: string;
   /** IP de quem tentou entrar, para limitar tentativas. */
   readonly origem: string;
+  /** Resposta do captcha gerada no navegador. */
+  readonly captcha: string;
 }
 
 export interface SessaoAberta {
@@ -29,10 +33,14 @@ export interface DependenciasAutenticacao {
   readonly tokens: Tokens;
   readonly relogio: Relogio;
   readonly limite: LimiteTentativas;
+  readonly humano: VerificadorHumano;
   readonly duracaoSessaoMs: number;
   /** Hash usado quando o usuário não existe, para a resposta levar o mesmo tempo. */
   readonly hashFalso: string;
 }
+
+/** Ação que o painel informa ao captcha: resposta gerada para outro formulário não vale no login. */
+export const ACAO_LOGIN = 'login';
 
 const TAMANHO_MAXIMO = 200;
 const MENSAGEM_LOGIN_INVALIDO = 'Usuário ou senha incorretos.';
@@ -42,7 +50,7 @@ export const normalizarUsuario = (usuario: string) => usuario.trim().toLowerCase
 
 export function criarAutenticacao(dep: DependenciasAutenticacao): Autenticacao {
   return {
-    async entrar({ usuario, senha, origem }) {
+    async entrar({ usuario, senha, origem, captcha }) {
       validarFormato(usuario, senha);
       const nome = normalizarUsuario(usuario);
       // Por IP, não por usuário: assim ninguém trava o administrador só sabendo o nome dele.
@@ -51,6 +59,8 @@ export function criarAutenticacao(dep: DependenciasAutenticacao): Autenticacao {
       if (espera > 0) throw new ErroMuitasTentativas(espera);
       // Conta a tentativa antes de qualquer await: pedidos em paralelo também esbarram no limite.
       dep.limite.registrarFalha(chave);
+      // Captcha antes da senha: robô não chega a testar senha nem gasta o scrypt do servidor.
+      if (!(await dep.humano.verificar(captcha, origem))) throw new ErroCaptcha();
 
       const admin = await dep.administradores.buscarPorUsuario(nome);
       const senhaConfere = await dep.senhas.conferir(senha, admin?.senhaHash ?? dep.hashFalso);

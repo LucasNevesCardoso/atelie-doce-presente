@@ -39,7 +39,9 @@ async function chamar<T>(metodo: string, caminho: string, corpo?: unknown): Prom
 
 export const api = {
   sessaoAtual: () => chamar<{ usuario: string }>('GET', 'sessao'),
-  entrar: (usuario: string, senha: string) => chamar<{ usuario: string }>('POST', 'sessao', { usuario, senha }),
+  captcha: () => chamar<{ chaveSite: string | null; acao: string }>('GET', 'captcha'),
+  entrar: (usuario: string, senha: string, captcha: string) =>
+    chamar<{ usuario: string }>('POST', 'sessao', { usuario, senha, captcha }),
   sair: () => chamar<void>('DELETE', 'sessao'),
   previa: (arquivoBase64: string) => chamar<Analise & { assinatura: string }>('POST', 'importacoes/previa', { arquivoBase64 }),
   importar: (arquivoBase64: string, arquivoNome: string, assinaturaPrevia: string) =>

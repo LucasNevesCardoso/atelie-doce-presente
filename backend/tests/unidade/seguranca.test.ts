@@ -72,6 +72,29 @@ describe('configuração (.env)', () => {
     const c = lerConfiguracao({ ...base, BANCO: 'supabase', SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_CHAVE_SECRETA: 'sb_secret_x' });
     assert.equal(c.banco.tipo, 'supabase');
   });
+  it('captcha: as duas chaves juntas; obrigatório e com chaves reais em produção', () => {
+    assert.equal(lerConfiguracao(base).captcha, null, 'local sem captcha é permitido');
+    assert.throws(() => lerConfiguracao({ ...base, TURNSTILE_CHAVE_SITE: '0x4AAA' }), /TURNSTILE_CHAVE_SECRETA/);
+    assert.throws(() => lerConfiguracao({ ...base, COOKIE_SEGURO: 'true' }), /exige captcha/);
+    const teste = { TURNSTILE_CHAVE_SITE: '1x00000000000000000000AA', TURNSTILE_CHAVE_SECRETA: '1x0000000000000000000000000000000AA' };
+    assert.equal(lerConfiguracao({ ...base, ...teste }).captcha?.chaveSite, '1x00000000000000000000AA', 'chave de teste vale localmente');
+    assert.throws(() => lerConfiguracao({ ...base, ...teste, COOKIE_SEGURO: 'true' }), /chaves de teste/);
+    const reais = { TURNSTILE_CHAVE_SITE: '0x4AAAAAAAreal', TURNSTILE_CHAVE_SECRETA: '0x4AAAAAAAsecreta' };
+    const producao = lerConfiguracao({ ...base, ...reais, COOKIE_SEGURO: 'true' }).captcha;
+    assert.equal(producao?.chaveSecreta, '0x4AAAAAAAsecreta');
+    assert.equal(producao?.exigirAcao, true);
+    assert.equal(lerConfiguracao({ ...base, ...teste }).captcha?.exigirAcao, false);
+    assert.throws(() => lerConfiguracao({ ...base, TURNSTILE_CHAVE_SITE: '1X00000000000000000000AA', TURNSTILE_CHAVE_SECRETA: '1X0000000000000000000000000000000AA', COOKIE_SEGURO: 'true' }), /chaves de teste/);
+  });
+
+  it('COOKIE_SEGURO estrito: erro de digitação não desliga o captcha calado', () => {
+    for (const valor of ['1', 'yes', 'on', '"true"', 'true # prod', 'verdadeiro']) {
+      assert.throws(() => lerConfiguracao({ ...base, COOKIE_SEGURO: valor }), /COOKIE_SEGURO/, valor);
+    }
+    assert.throws(() => lerConfiguracao({ ...base, COOKIE_SEGURO: 'TRUE' }), /exige captcha/, 'TRUE conta como produção');
+    assert.equal(lerConfiguracao({ ...base, COOKIE_SEGURO: ' False ' }).cookieSeguro, false);
+  });
+
   it('recusa banco desconhecido e porta inválida', () => {
     assert.throws(() => lerConfiguracao({ ...base, BANCO: 'mysql' }), /BANCO/);
     assert.throws(() => lerConfiguracao({ ...base, PORTA: '99999' }), /PORTA/);
