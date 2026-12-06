@@ -1,6 +1,7 @@
 # Cabeçalhos de segurança do site no Cloudflare Pages (F7).
 # O mesmo conjunto está em backend/src/http/respostas.ts (CABECALHOS_BASE + CABECALHOS_SITE); um teste do backend compara os dois.
 # connect-src: no build, scripts/cabecalhos.mjs acrescenta a origem da API de preços (ADP_API_PRECOS), se houver.
+# Fora de produção (sem ADP_INDEXAR=1), o build acrescenta X-Robots-Tag: noindex no site todo, imagens incluídas.
 # HSTS com includeSubDomains: todo subdomínio do domínio do site passa a exigir HTTPS. Sem preload (difícil de desfazer).
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'none'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
