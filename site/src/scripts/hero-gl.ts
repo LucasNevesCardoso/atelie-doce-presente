@@ -5,7 +5,8 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { BH } from './arte';
-import type { Render, Colocada, ArteGL } from './hero';
+import type { Render, ArteGL } from './hero';
+import { ehFone, type Colocada } from './arco';
 
 const PROF = 0.4; // profundidade da caixa (largura = 1)
 const D2R = Math.PI / 180;
@@ -72,7 +73,7 @@ export function criarGL(canvas: HTMLCanvasElement, artes: ArteGL[], pool: number
   let vw = 0, vh = 0;
   function resize() {
     vw = innerWidth; vh = innerHeight;
-    const fone = vw < 820;
+    const fone = ehFone(vw);
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, fone ? 1.5 : 2));
     renderer.setSize(vw, vh, false);
     canvas.style.height = vh + 'px';
