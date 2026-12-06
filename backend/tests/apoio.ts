@@ -1,4 +1,5 @@
 // Peças comuns dos testes: relógio controlável, catálogo em memória e app com SQLite em memória.
+import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { criarAplicacao, type Aplicacao } from '../src/app.ts';
@@ -36,6 +37,11 @@ export const SENHA = 'senha-de-teste-bem-longa';
 /** Resposta de captcha que o verificador falso dos testes aceita. */
 export const CAPTCHA_OK = 'humano-ok';
 
+/** Endereço do painel gerado a cada execução, como o PAINEL_ROTA do .env (o prefixo garante letras e número). */
+export function rotaDePainelAleatoria(): string {
+  return `/Tx9${randomBytes(24).toString('base64url')}`;
+}
+
 export function configuracaoDeTeste(extra: Partial<Configuracao> = {}): Configuracao {
   return {
     host: '127.0.0.1',
@@ -46,6 +52,7 @@ export function configuracaoDeTeste(extra: Partial<Configuracao> = {}): Configur
     captcha: null,
     banco: { tipo: 'sqlite', caminho: ':memory:' },
     catalogoCsv: null,
+    painelRota: rotaDePainelAleatoria(),
     pastaPainel: fileURLToPath(new URL('./fixtures/painel', import.meta.url)),
     pastaSite: null,
     origensPermitidas: ['https://atelie.exemplo'],
@@ -58,6 +65,10 @@ export interface ServidorDeTeste {
   readonly app: Aplicacao;
   readonly relogio: RelogioDeTeste;
   readonly base: string;
+  /** Endereço do painel administrativo neste servidor (PAINEL_ROTA). */
+  readonly rota: string;
+  /** Caminho de uma rota da API do painel: api('sessao') = `${rota}/api/sessao`. */
+  api(caminho: string): string;
   readonly erros: unknown[];
   pedir(caminho: string, init?: RequestInit & { cookie?: string; json?: unknown }): Promise<Response>;
   entrar(usuario?: string, senha?: string): Promise<string>;
@@ -68,7 +79,8 @@ export interface ServidorDeTeste {
 export async function subirServidor(extra: Partial<Configuracao> = {}, verificadorHumano?: VerificadorHumano): Promise<ServidorDeTeste> {
   const relogio = relogioDeTeste();
   const erros: unknown[] = [];
-  const app = await criarAplicacao(configuracaoDeTeste(extra), {
+  const config = configuracaoDeTeste(extra);
+  const app = await criarAplicacao(config, {
     relogio,
     catalogo: catalogoDeTeste(PRODUTOS),
     repositorios: repositoriosSqlite(':memory:'),
@@ -90,10 +102,13 @@ export async function subirServidor(extra: Partial<Configuracao> = {}, verificad
     return fetch(base + caminho, { ...resto, headers: cabecalhos, body: json === undefined ? resto.body : JSON.stringify(json) });
   };
 
+  const rota = config.painelRota;
+  const api = (caminho: string) => `${rota}/api/${caminho}`;
+
   return {
-    app, relogio, base, erros, pedir,
+    app, relogio, base, rota, api, erros, pedir,
     async entrar(usuario = USUARIO, senha = SENHA) {
-      const r = await pedir('/master/api/sessao', { method: 'POST', json: { usuario, senha, captcha: CAPTCHA_OK } });
+      const r = await pedir(api('sessao'), { method: 'POST', json: { usuario, senha, captcha: CAPTCHA_OK } });
       if (r.status !== 200) throw new Error(`login falhou: ${r.status}`);
       return (r.headers.get('set-cookie') ?? '').split(';')[0]!;
     },

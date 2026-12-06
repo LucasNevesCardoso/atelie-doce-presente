@@ -12,13 +12,17 @@ export const CABECALHOS_BASE: Cabecalhos = {
 /** Único domínio de fora que o painel carrega: o captcha do Cloudflare (script e o quadro dele). */
 const CAPTCHA = 'https://challenges.cloudflare.com';
 
-/** Painel /master: só recursos do próprio servidor (e o captcha), sem iframe, sem cache, fora de buscadores. */
-export const CABECALHOS_MASTER: Cabecalhos = {
+/**
+ * Painel administrativo: só recursos do próprio servidor (e o captcha), sem iframe, sem cache, fora de buscadores.
+ * no-referrer: o endereço secreto do painel não vai no Referer (nem para o captcha, que é de outro domínio).
+ */
+export const CABECALHOS_PAINEL: Cabecalhos = {
   'Content-Security-Policy':
     `default-src 'self'; script-src 'self' ${CAPTCHA}; frame-src ${CAPTCHA}; style-src 'self'; img-src 'self' data:; ` +
     "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
   'X-Frame-Options': 'DENY',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
+  'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'no-store',
 };
 

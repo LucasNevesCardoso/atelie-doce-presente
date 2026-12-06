@@ -1,4 +1,4 @@
-// Formato das respostas da API do painel (/master/api/*).
+// Formato das respostas da API do painel administrativo.
 
 export type Variacao = 'novo' | 'baixa' | 'alta' | 'igual';
 

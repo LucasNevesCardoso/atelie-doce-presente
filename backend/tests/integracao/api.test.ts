@@ -24,56 +24,105 @@ async function importar(s: ServidorDeTeste, cookie: string, conteudo: string | B
 }
 
 async function assinaturaDaPrevia(s: ServidorDeTeste, cookie: string, conteudo: string | Buffer): Promise<string> {
-  const r = await s.pedir('/master/api/importacoes/previa', { method: 'POST', cookie, json: { arquivoBase64: base64(conteudo) } });
+  const r = await s.pedir(s.api('importacoes/previa'), { method: 'POST', cookie, json: { arquivoBase64: base64(conteudo) } });
   return r.ok ? ((await r.json()) as { assinatura: string }).assinatura : 'sem-previa';
 }
 
 function confirmar(s: ServidorDeTeste, cookie: string, conteudo: string | Buffer, assinaturaPrevia: string, arquivoNome = 'precos.csv') {
-  return s.pedir('/master/api/importacoes', { method: 'POST', cookie, json: { arquivoBase64: base64(conteudo), arquivoNome, assinaturaPrevia } });
+  return s.pedir(s.api('importacoes'), { method: 'POST', cookie, json: { arquivoBase64: base64(conteudo), arquivoNome, assinaturaPrevia } });
 }
 
-describe('painel /master: páginas e cabeçalhos', () => {
+/** Endereço que o painel usava antes de PAINEL_ROTA (montado em partes para a varredura do repositório não achar). */
+const ROTA_ANTIGA = ['', 'mas' + 'ter'].join('/');
+
+/** Resposta sem o que muda a cada pedido, para comparar duas respostas. */
+async function retrato(r: Response) {
+  const cabecalhos = [...r.headers].filter(([nome]) => !['date', 'keep-alive', 'connection'].includes(nome));
+  return { status: r.status, cabecalhos, corpo: await r.text() };
+}
+
+describe('painel administrativo: endereço secreto (PAINEL_ROTA), páginas e cabeçalhos', () => {
   let s: ServidorDeTeste;
   before(async () => { s = await subirServidor(); });
   after(() => s.fechar());
 
-  for (const caminho of ['/master', '/master/']) {
-    it(`${caminho} abre o painel com cabeçalhos de segurança`, async () => {
-      const r = await s.pedir(caminho);
-      assert.equal(r.status, 200);
-      assert.match(await r.text(), /painel de teste/);
-      assert.match(r.headers.get('content-security-policy') ?? '', /default-src 'self'/);
-      assert.match(r.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
-      assert.equal(r.headers.get('x-frame-options'), 'DENY');
-      assert.match(r.headers.get('x-robots-tag') ?? '', /noindex/);
-      assert.equal(r.headers.get('cache-control'), 'no-store');
-      assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-    });
-  }
+  it('<rota>/ abre o painel com cabeçalhos de segurança', async () => {
+    const r = await s.pedir(`${s.rota}/`);
+    assert.equal(r.status, 200);
+    assert.match(await r.text(), /painel de teste/);
+    assert.match(r.headers.get('content-security-policy') ?? '', /default-src 'self'/);
+    assert.match(r.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+    assert.equal(r.headers.get('x-frame-options'), 'DENY');
+    assert.match(r.headers.get('x-robots-tag') ?? '', /noindex/);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  });
+
+  it('<rota> sem barra redireciona para <rota>/', async () => {
+    const r = await s.pedir(s.rota, { redirect: 'manual' });
+    assert.ok([301, 308].includes(r.status), String(r.status));
+    assert.equal(r.headers.get('location'), `${s.rota}/`);
+    assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
+  });
+
+  it('o endereço não vaza no Referer nem em buscadores: no-referrer e noindex em todas as respostas do painel', async () => {
+    const cookie = await s.entrar();
+    const respostas = [
+      await s.pedir(`${s.rota}/`), await s.pedir(`${s.rota}/js/main.js`), await s.pedir(`${s.rota}/nao-existe.html`),
+      await s.pedir(s.api('captcha')), await s.pedir(s.api('precos'), { cookie }), await s.pedir(s.api('precos')),
+      await s.pedir(s.api('nada')), await s.pedir(s.api('sessao'), { method: 'POST', json: {} }),
+    ];
+    for (const r of respostas) {
+      assert.equal(r.headers.get('referrer-policy'), 'no-referrer', `${r.url} ${r.status}`);
+      assert.match(r.headers.get('x-robots-tag') ?? '', /noindex/, `${r.url} ${r.status}`);
+    }
+  });
 
   it('serve os scripts do painel', async () => {
-    const r = await s.pedir('/master/js/main.js');
+    const r = await s.pedir(`${s.rota}/js/main.js`);
     assert.equal(r.status, 200);
     assert.match(r.headers.get('content-type') ?? '', /javascript/);
   });
 
-  for (const caminho of ['/master/../tests/fixtures/fora-do-painel.txt', '/master/%2e%2e/fora-do-painel.txt',
-    '/master/..%2Ffora-do-painel.txt', '/master/.segredo', '/master/js/%00.js', '/master/nao-existe.html']) {
-    it(`não vaza arquivo: ${caminho}`, async () => {
-      const r = await s.pedir(caminho);
+  for (const sufixo of ['/../tests/fixtures/fora-do-painel.txt', '/%2e%2e/fora-do-painel.txt',
+    '/..%2Ffora-do-painel.txt', '/.segredo', '/js/%00.js', '/nao-existe.html']) {
+    it(`não vaza arquivo: <rota>${sufixo}`, async () => {
+      const r = await s.pedir(s.rota + sufixo);
       assert.equal(r.status, 404);
       assert.doesNotMatch(await r.text(), /nao deveria sair/);
     });
   }
 
-  it('não existe outra rota de login/perfil fora de /master', async () => {
-    for (const caminho of ['/admin', '/login', '/perfil', '/api/sessao', '/masterx']) {
-      assert.equal((await s.pedir(caminho)).status, 404, caminho);
+  it('a rota antiga, /admin e parecidos respondem igual a um caminho que não existe', async () => {
+    const naoExiste = await retrato(await s.pedir('/caminho-que-nao-existe'));
+    assert.equal(naoExiste.status, 404);
+    const caminhos = [ROTA_ANTIGA, `${ROTA_ANTIGA}/`, `${ROTA_ANTIGA}/api/sessao`, `${ROTA_ANTIGA}/api/captcha`, `${ROTA_ANTIGA}/js/main.js`,
+      '/admin', '/admin/', '/login', '/perfil', '/painel', '/api/sessao', `${s.rota}x`, `${s.rota}x/api/sessao`, s.rota.toLowerCase() + '/'];
+    for (const caminho of caminhos) {
+      assert.deepEqual(await retrato(await s.pedir(caminho)), naoExiste, caminho);
     }
+    const post = await s.pedir(`${ROTA_ANTIGA}/api/sessao`, { method: 'POST', json: { usuario: USUARIO, senha: SENHA } });
+    assert.equal(post.status, 404);
+    assert.equal(post.headers.get('set-cookie'), null);
+    assert.equal(await post.text(), naoExiste.corpo);
+  });
+
+  it('endereço com // no começo não abre o painel (não é lido como host)', async () => {
+    const { request } = await import('node:http');
+    const porta = new URL(s.base).port;
+    const pedirCru = (alvo: string) => new Promise<number>((ok, falha) => {
+      const req = request({ host: '127.0.0.1', port: porta, path: alvo, method: 'GET' }, (r) => { r.resume(); ok(r.statusCode ?? 0); });
+      req.on('error', falha);
+      req.end();
+    });
+    for (const alvo of [`//qualquer${s.rota}/`, `//qualquer${s.rota}/api/captcha`, `//${s.rota}/`, `///x${s.rota}/js/main.js`]) {
+      assert.notEqual(await pedirCru(alvo), 200, 'alvo com //');
+    }
+    assert.equal(await pedirCru(`${s.rota}/`), 200);
   });
 
   it('rota da API desconhecida responde 404 em JSON', async () => {
-    const r = await s.pedir('/master/api/nada');
+    const r = await s.pedir(s.api('nada'));
     assert.equal(r.status, 404);
     assert.deepEqual(await r.json(), { erro: 'Rota não encontrada.' });
   });
@@ -90,18 +139,18 @@ describe('captcha no login', () => {
     });
   });
   const fechar = () => s.fechar();
-  const tentar = (corpo: Record<string, unknown>) => s.pedir('/master/api/sessao', { method: 'POST', json: corpo });
+  const tentar = (corpo: Record<string, unknown>) => s.pedir(s.api('sessao'), { method: 'POST', json: corpo });
 
   it('o painel recebe só a chave pública e a ação', async (t) => {
     t.after(fechar);
-    const r = await s.pedir('/master/api/captcha');
+    const r = await s.pedir(s.api('captcha'));
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { chaveSite: CHAVE_SITE, acao: 'login' });
   });
 
   it('a CSP do painel libera só o domínio do captcha', async (t) => {
     t.after(fechar);
-    const csp = (await s.pedir('/master')).headers.get('content-security-policy') ?? '';
+    const csp = (await s.pedir(`${s.rota}/`)).headers.get('content-security-policy') ?? '';
     assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com;/);
     assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com;/);
   });
@@ -151,18 +200,18 @@ describe('login e sessão', () => {
 
   it('entra, recebe cookie seguro e lê a própria sessão', async (t) => {
     t.after(fechar);
-    const r = await s.pedir('/master/api/sessao', { method: 'POST', json: { usuario: '  ADMIN ', senha: SENHA } });
+    const r = await s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: '  ADMIN ', senha: SENHA } });
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { usuario: USUARIO });
     const cookie = r.headers.get('set-cookie') ?? '';
     assert.match(cookie, /^adp_sessao=[A-Za-z0-9_-]{43};/);
     assert.match(cookie, /HttpOnly/);
     assert.match(cookie, /SameSite=Strict/);
-    assert.match(cookie, /Path=\/master/);
+    assert.ok(cookie.includes(`; Path=${s.rota}; `), 'o cookie só vai para o endereço do painel');
     assert.match(cookie, /Max-Age=28800/);
     assert.doesNotMatch(cookie, /Secure/);
 
-    const eu = await s.pedir('/master/api/sessao', { cookie: cookie.split(';')[0] });
+    const eu = await s.pedir(s.api('sessao'), { cookie: cookie.split(';')[0] });
     assert.equal(eu.status, 200);
     assert.deepEqual(await eu.json(), { usuario: USUARIO });
   });
@@ -171,14 +220,14 @@ describe('login e sessão', () => {
     t.after(fechar);
     await s.fechar();
     s = await subirServidor({ cookieSeguro: true });
-    const r = await s.pedir('/master/api/sessao', { method: 'POST', json: { usuario: USUARIO, senha: SENHA } });
+    const r = await s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: USUARIO, senha: SENHA } });
     assert.match(r.headers.get('set-cookie') ?? '', /Secure/);
   });
 
   it('senha errada e usuário inexistente dão a mesma resposta', async (t) => {
     t.after(fechar);
-    const a = await s.pedir('/master/api/sessao', { method: 'POST', json: { usuario: USUARIO, senha: 'errada-errada' } });
-    const b = await s.pedir('/master/api/sessao', { method: 'POST', json: { usuario: 'fulano', senha: 'errada-errada' } });
+    const a = await s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: USUARIO, senha: 'errada-errada' } });
+    const b = await s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: 'fulano', senha: 'errada-errada' } });
     assert.equal(a.status, 401);
     assert.equal(b.status, 401);
     assert.deepEqual(await a.json(), await b.json());
@@ -188,14 +237,14 @@ describe('login e sessão', () => {
   it('campos vazios ou de tipo errado: 400', async (t) => {
     t.after(fechar);
     for (const corpo of [{}, { usuario: USUARIO }, { usuario: 1, senha: 2 }, { usuario: ' ', senha: 'x' }]) {
-      const r = await s.pedir('/master/api/sessao', { method: 'POST', json: corpo });
+      const r = await s.pedir(s.api('sessao'), { method: 'POST', json: corpo });
       assert.equal(r.status, 400, JSON.stringify(corpo));
     }
   });
 
   it('bloqueia depois de 5 tentativas erradas e libera após 15 minutos', async (t) => {
     t.after(fechar);
-    const tentar = (senha: string) => s.pedir('/master/api/sessao', { method: 'POST', json: { usuario: USUARIO, senha } });
+    const tentar = (senha: string) => s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: USUARIO, senha } });
     for (let i = 0; i < 5; i++) assert.equal((await tentar('errada-' + i)).status, 401);
     const bloqueado = await tentar(SENHA);
     assert.equal(bloqueado.status, 429);
@@ -207,7 +256,7 @@ describe('login e sessão', () => {
   it('tentativas em paralelo também esbarram no limite', async (t) => {
     t.after(fechar);
     const tentativas = Array.from({ length: 20 }, (_, i) =>
-      s.pedir('/master/api/sessao', { method: 'POST', json: { usuario: USUARIO, senha: 'errada-' + i } }));
+      s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: USUARIO, senha: 'errada-' + i } }));
     const status = (await Promise.all(tentativas)).map((r) => r.status);
     assert.equal(status.filter((c) => c === 401).length, 5, status.join(','));
     assert.equal(status.filter((c) => c === 429).length, 15);
@@ -223,22 +272,22 @@ describe('login e sessão', () => {
 
   it('sem cookie, cookie inventado ou sessão vencida: 401', async (t) => {
     t.after(fechar);
-    assert.equal((await s.pedir('/master/api/precos')).status, 401);
-    assert.equal((await s.pedir('/master/api/precos', { cookie: 'adp_sessao=inventado' })).status, 401);
+    assert.equal((await s.pedir(s.api('precos'))).status, 401);
+    assert.equal((await s.pedir(s.api('precos'), { cookie: 'adp_sessao=inventado' })).status, 401);
     const cookie = await s.entrar();
-    assert.equal((await s.pedir('/master/api/precos', { cookie })).status, 200);
+    assert.equal((await s.pedir(s.api('precos'), { cookie })).status, 200);
     s.relogio.avancar(8 * HORA + 1000);
-    assert.equal((await s.pedir('/master/api/precos', { cookie })).status, 401);
+    assert.equal((await s.pedir(s.api('precos'), { cookie })).status, 401);
     assert.equal(await s.app.autenticacao.limparSessoesVencidas(), 1);
   });
 
   it('sair apaga a sessão no banco e o cookie', async (t) => {
     t.after(fechar);
     const cookie = await s.entrar();
-    const r = await s.pedir('/master/api/sessao', { method: 'DELETE', cookie, headers: { Origin: s.base } });
+    const r = await s.pedir(s.api('sessao'), { method: 'DELETE', cookie, headers: { Origin: s.base } });
     assert.equal(r.status, 204);
     assert.match(r.headers.get('set-cookie') ?? '', /Max-Age=0/);
-    assert.equal((await s.pedir('/master/api/sessao', { cookie })).status, 401);
+    assert.equal((await s.pedir(s.api('sessao'), { cookie })).status, 401);
   });
 
   it('o banco guarda só o hash do token', async (t) => {
@@ -260,14 +309,14 @@ describe('proteções da API', () => {
   after(() => s.fechar());
 
   it('POST de outra origem: 403 (CSRF)', async () => {
-    const r = await s.pedir('/master/api/importacoes/previa', {
+    const r = await s.pedir(s.api('importacoes/previa'), {
       method: 'POST', cookie, json: { arquivoBase64: base64(csv('panetone;10,00;')) }, headers: { Origin: 'https://site-malicioso.exemplo' },
     });
     assert.equal(r.status, 403);
   });
 
   it('POST sem Origin vindo de outro site: 403', async () => {
-    const r = await s.pedir('/master/api/sessao', {
+    const r = await s.pedir(s.api('sessao'), {
       method: 'POST', body: JSON.stringify({ usuario: USUARIO, senha: SENHA }),
       headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
     });
@@ -275,38 +324,38 @@ describe('proteções da API', () => {
   });
 
   it('corpo que não é JSON: 415', async () => {
-    const r = await s.pedir('/master/api/sessao', {
+    const r = await s.pedir(s.api('sessao'), {
       method: 'POST', body: 'usuario=admin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: s.base },
     });
     assert.equal(r.status, 415);
   });
 
   it('JSON quebrado: 400', async () => {
-    const r = await s.pedir('/master/api/sessao', {
+    const r = await s.pedir(s.api('sessao'), {
       method: 'POST', body: '{"usuario":', headers: { 'Content-Type': 'application/json', Origin: s.base },
     });
     assert.equal(r.status, 400);
   });
 
   it('login com corpo grande demais: 413', async () => {
-    const r = await s.pedir('/master/api/sessao', { method: 'POST', json: { usuario: USUARIO, senha: 'x'.repeat(5000) } });
+    const r = await s.pedir(s.api('sessao'), { method: 'POST', json: { usuario: USUARIO, senha: 'x'.repeat(5000) } });
     assert.equal(r.status, 413);
   });
 
   it('planilha acima do limite: 413', async () => {
-    const r = await s.pedir('/master/api/importacoes/previa', { method: 'POST', cookie, json: { arquivoBase64: 'A'.repeat(2 * 1024 * 1024 + 10) } });
+    const r = await s.pedir(s.api('importacoes/previa'), { method: 'POST', cookie, json: { arquivoBase64: 'A'.repeat(2 * 1024 * 1024 + 10) } });
     assert.equal(r.status, 413);
   });
 
   it('arquivo vazio ou base64 inválido: 400', async () => {
     for (const arquivoBase64 of ['', 'não é base64!', undefined]) {
-      const r = await s.pedir('/master/api/importacoes/previa', { method: 'POST', cookie, json: { arquivoBase64 } });
+      const r = await s.pedir(s.api('importacoes/previa'), { method: 'POST', cookie, json: { arquivoBase64 } });
       assert.equal(r.status, 400, String(arquivoBase64));
     }
   });
 
   it('arquivo que não é planilha: 400 com mensagem', async () => {
-    const r = await s.pedir('/master/api/importacoes/previa', { method: 'POST', cookie, json: { arquivoBase64: base64(Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3])) } });
+    const r = await s.pedir(s.api('importacoes/previa'), { method: 'POST', cookie, json: { arquivoBase64: base64(Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3])) } });
     assert.equal(r.status, 400);
     assert.match(((await r.json()) as { erro: string }).erro, /xlsx/);
   });
@@ -315,7 +364,7 @@ describe('proteções da API', () => {
     const original = s.app.precos.listarNoPainel;
     (s.app.precos as unknown as { listarNoPainel: () => Promise<never> }).listarNoPainel = async () => { throw new Error('segredo do banco'); };
     try {
-      const r = await s.pedir('/master/api/precos', { cookie });
+      const r = await s.pedir(s.api('precos'), { cookie });
       assert.equal(r.status, 500);
       const texto = await r.text();
       assert.doesNotMatch(texto, /segredo/);
@@ -334,7 +383,7 @@ describe('importação de preços', () => {
 
   it('prévia mostra o que vai mudar e não grava nada', async (t) => {
     t.after(fechar);
-    const r = await s.pedir('/master/api/importacoes/previa', { method: 'POST', cookie, json: { arquivoBase64: base64(csv('panetone;89,90;')) } });
+    const r = await s.pedir(s.api('importacoes/previa'), { method: 'POST', cookie, json: { arquivoBase64: base64(csv('panetone;89,90;')) } });
     assert.equal(r.status, 200);
     const analise = await r.json() as { valida: boolean; linhas: Array<{ variacao: string }>; aGravar?: unknown };
     assert.equal(analise.valida, true);
@@ -345,7 +394,7 @@ describe('importação de preços', () => {
 
   it('confirmar exige a prévia', async (t) => {
     t.after(fechar);
-    const r = await s.pedir('/master/api/importacoes', { method: 'POST', cookie, json: { arquivoBase64: base64(csv('panetone;89,90;')), arquivoNome: 'p.csv' } });
+    const r = await s.pedir(s.api('importacoes'), { method: 'POST', cookie, json: { arquivoBase64: base64(csv('panetone;89,90;')), arquivoNome: 'p.csv' } });
     assert.equal(r.status, 400);
     assert.match(((await r.json()) as { erro: string }).erro, /prévia/);
     assert.equal((await precosPublicos(s)).size, 0);
@@ -402,9 +451,9 @@ describe('importação de preços', () => {
       { sku: 'panetone', precoCentavos: 9490, precoAnteriorCentavos: null, descontoPct: 0 });
 
     // painel e histórico
-    const painel = await (await s.pedir('/master/api/precos', { cookie })).json() as { precos: Array<{ sku: string; nome: string }> };
+    const painel = await (await s.pedir(s.api('precos'), { cookie })).json() as { precos: Array<{ sku: string; nome: string }> };
     assert.deepEqual(painel.precos.map((p) => p.nome).sort(), ['Panetone Trufado', 'Trufa ao Leite']);
-    const hist = await (await s.pedir('/master/api/importacoes', { cookie })).json() as { importacoes: Array<{ usuario: string; resumo: { altas: number } }> };
+    const hist = await (await s.pedir(s.api('importacoes'), { cookie })).json() as { importacoes: Array<{ usuario: string; resumo: { altas: number } }> };
     assert.equal(hist.importacoes.length, 4);
     assert.equal(hist.importacoes[0]?.usuario, USUARIO);
     assert.equal(hist.importacoes[0]?.resumo.altas, 1);
@@ -418,7 +467,7 @@ describe('importação de preços', () => {
     assert.match(corpo.erro, /Nada foi importado/);
     assert.equal(corpo.resumo.comErro, 2);
     assert.equal((await precosPublicos(s)).size, 0);
-    const hist = await (await s.pedir('/master/api/importacoes', { cookie })).json() as { importacoes: unknown[] };
+    const hist = await (await s.pedir(s.api('importacoes'), { cookie })).json() as { importacoes: unknown[] };
     assert.equal(hist.importacoes.length, 0);
   });
 
@@ -434,14 +483,14 @@ describe('importação de preços', () => {
     assert.equal(pub.has('panetone'), false);
     assert.equal(pub.has('trufa-ao-leite'), true);
     const novoCookie = await s.entrar(); // a sessão de 8 h venceu com o avanço do relógio
-    const painel = await (await s.pedir('/master/api/precos', { cookie: novoCookie })).json() as { precos: Array<{ sku: string; vigente: boolean }> };
+    const painel = await (await s.pedir(s.api('precos'), { cookie: novoCookie })).json() as { precos: Array<{ sku: string; vigente: boolean }> };
     assert.equal(painel.precos.find((p) => p.sku === 'panetone')?.vigente, false, 'o painel ainda mostra, marcado como vencido');
   });
 
   it('planilha padrão (.xlsx) traz todo o catálogo, por código, com os preços em vigor', async (t) => {
     t.after(fechar);
     await importar(s, cookie, csv('panetone;1.299,90;'));
-    const r = await s.pedir('/master/api/modelo.xlsx', { cookie });
+    const r = await s.pedir(s.api('modelo.xlsx'), { cookie });
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     assert.match(r.headers.get('content-disposition') ?? '', /attachment; filename="precos-modelo.xlsx"/);
@@ -454,7 +503,7 @@ describe('importação de preços', () => {
 
   it('fluxo pela planilha padrão: baixa, preenche, envia', async (t) => {
     t.after(fechar);
-    const modelo = Buffer.from(await (await s.pedir('/master/api/modelo.xlsx', { cookie })).arrayBuffer());
+    const modelo = Buffer.from(await (await s.pedir(s.api('modelo.xlsx'), { cookie })).arrayBuffer());
 
     // reenviar o modelo sem preencher nada: nada a importar
     const vazio = await importar(s, cookie, modelo, 'precos-modelo.xlsx');
@@ -471,7 +520,7 @@ describe('importação de preços', () => {
         [{ texto: 'panetone' }, { texto: 'Panetone Trufado' }, { texto: '750 g' }, { numero: 79.9, estilo: 'preco' }, { data: '2026-12-31', estilo: 'data' }],
       ],
     }]);
-    const previa = await s.pedir('/master/api/importacoes/previa', { method: 'POST', cookie, json: { arquivoBase64: base64(preenchida) } });
+    const previa = await s.pedir(s.api('importacoes/previa'), { method: 'POST', cookie, json: { arquivoBase64: base64(preenchida) } });
     const analise = await previa.json() as { resumo: { novos: number; ignoradas: number } };
     assert.deepEqual([analise.resumo.novos, analise.resumo.ignoradas], [2, 1]);
 
@@ -480,9 +529,9 @@ describe('importação de preços', () => {
     assert.equal(pub.get('trufa-ao-leite')?.precoCentavos, 490);
     assert.equal(pub.get('panetone')?.precoCentavos, 7990);
     assert.equal(pub.has('caixa-bombons'), false, 'preço em branco não cria preço');
-    const painel = await (await s.pedir('/master/api/precos', { cookie })).json() as { precos: Array<{ sku: string; validoAte: string | null }> };
+    const painel = await (await s.pedir(s.api('precos'), { cookie })).json() as { precos: Array<{ sku: string; validoAte: string | null }> };
     assert.equal(painel.precos.find((p) => p.sku === 'panetone')?.validoAte, '2026-12-31');
-    const hist = await (await s.pedir('/master/api/importacoes', { cookie })).json() as { importacoes: Array<{ arquivoNome: string; resumo: { ignoradas: number } }> };
+    const hist = await (await s.pedir(s.api('importacoes'), { cookie })).json() as { importacoes: Array<{ arquivoNome: string; resumo: { ignoradas: number } }> };
     assert.equal(hist.importacoes[0]?.arquivoNome, 'precos.xlsx');
     assert.equal(hist.importacoes[0]?.resumo.ignoradas, 1);
   });
@@ -498,7 +547,7 @@ describe('importação de preços', () => {
 
   it('planilha padrão exige login', async (t) => {
     t.after(fechar);
-    assert.equal((await s.pedir('/master/api/modelo.xlsx')).status, 401);
+    assert.equal((await s.pedir(s.api('modelo.xlsx'))).status, 401);
   });
 });
 

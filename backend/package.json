@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "API de preços e painel /master do site do Ateliê Doce Presente.",
+  "description": "API de preços e painel administrativo do site do Ateliê Doce Presente.",
   "engines": { "node": ">=22.18" },
   "scripts": {
     "start": "node src/main.ts",

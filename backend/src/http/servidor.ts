@@ -4,8 +4,8 @@ import { ErroImportacaoRecusada, type ServicoPrecos } from '../aplicacao/precos.
 import { ErroCaptcha, ErroConcorrencia, ErroMuitasTentativas, ErroNaoAutenticado, ErroValidacao } from '../dominio/erros.ts';
 import { lerEstatico } from './estaticos.ts';
 import { ErroHttp } from './requisicao.ts';
-import { CABECALHOS_MASTER, CABECALHOS_SITE, enviar, enviarJson, enviarVazio, type Cabecalhos } from './respostas.ts';
-import { analiseParaJson, criarApiMaster, PREFIXO_API_MASTER } from './rotas-master.ts';
+import { CABECALHOS_PAINEL, CABECALHOS_SITE, enviar, enviarJson, enviarVazio, type Cabecalhos } from './respostas.ts';
+import { analiseParaJson, criarApiPainel } from './rotas-painel.ts';
 
 export interface DependenciasServidor {
   readonly autenticacao: Autenticacao;
@@ -13,6 +13,8 @@ export interface DependenciasServidor {
   readonly cookieSeguro: boolean;
   readonly sessaoHoras: number;
   readonly chaveSiteCaptcha: string | null;
+  /** Endereço secreto do painel administrativo (PAINEL_ROTA). Fora dele, o painel não existe (404). */
+  readonly painelRota: string;
   readonly pastaPainel: string;
   readonly pastaSite: string | null;
   readonly origensPermitidas: readonly string[];
@@ -20,17 +22,21 @@ export interface DependenciasServidor {
 }
 
 const ROTA_PRECOS_PUBLICA = '/api/precos';
-const RAIZ_MASTER = '/master';
 
 export function criarServidor(dep: DependenciasServidor): Server {
-  const atenderApiMaster = criarApiMaster(dep);
+  const atenderApiPainel = criarApiPainel(dep);
   const registrarErro = dep.registrarErro ?? ((erro) => console.error(erro));
+  const raizPainel = dep.painelRota + '/';
+  const prefixoApiPainel = raizPainel + 'api/';
 
-  async function rotear(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const caminho = new URL(req.url ?? '/', 'http://servidor').pathname;
+  const ehDoPainel = (caminho: string) => caminho === dep.painelRota || caminho.startsWith(raizPainel);
+
+  async function rotear(req: IncomingMessage, res: ServerResponse, caminho: string): Promise<void> {
     if (caminho === ROTA_PRECOS_PUBLICA) return atenderPrecosPublicos(req, res);
-    if (caminho.startsWith(PREFIXO_API_MASTER)) return atenderApiMaster(req, res, caminho);
-    if (caminho === RAIZ_MASTER || caminho.startsWith(RAIZ_MASTER + '/')) return atenderPainel(req, res, caminho);
+    if (caminho === dep.painelRota) return enviarVazio(res, 308, { ...CABECALHOS_PAINEL, Location: raizPainel });
+    if (caminho.startsWith(prefixoApiPainel)) return atenderApiPainel(req, res, caminho.slice(prefixoApiPainel.length));
+    if (caminho.startsWith(raizPainel)) return atenderPainel(req, res, caminho.slice(raizPainel.length));
+    // Qualquer outro endereço (inclusive os antigos do painel) cai no site: 404 igual a qualquer caminho inexistente.
     return atenderSite(req, res, caminho);
   }
 
@@ -44,13 +50,12 @@ export function criarServidor(dep: DependenciasServidor): Server {
     enviarJson(res, 200, { precos }, { ...cors, Vary: 'Origin', 'Cache-Control': 'public, max-age=60' });
   }
 
-  /** Front-end do painel. /master e /master/ abrem a tela de login. */
-  async function atenderPainel(req: IncomingMessage, res: ServerResponse, caminho: string): Promise<void> {
+  /** Front-end do painel. <PAINEL_ROTA>/ abre a tela de login; `relativo` é o que vem depois da barra. */
+  async function atenderPainel(req: IncomingMessage, res: ServerResponse, relativo: string): Promise<void> {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErroHttp(405, 'Use GET.');
-    const relativo = caminho === RAIZ_MASTER ? '' : caminho.slice(RAIZ_MASTER.length + 1);
     const arquivo = await lerEstatico(dep.pastaPainel, relativo);
-    if (!arquivo) return enviar(res, 404, 'Não encontrado.', 'text/plain; charset=utf-8', CABECALHOS_MASTER);
-    enviar(res, 200, arquivo.conteudo, arquivo.tipo, CABECALHOS_MASTER);
+    if (!arquivo) return enviar(res, 404, 'Não encontrado.', 'text/plain; charset=utf-8', CABECALHOS_PAINEL);
+    enviar(res, 200, arquivo.conteudo, arquivo.tipo, CABECALHOS_PAINEL);
   }
 
   /** Site público (build do Astro), quando configurado. */
@@ -63,15 +68,24 @@ export function criarServidor(dep: DependenciasServidor): Server {
     enviar(res, 200, arquivo.conteudo, arquivo.tipo, { ...CABECALHOS_SITE, 'Cache-Control': cache });
   }
 
-  function responderErro(res: ServerResponse, erro: unknown): void {
+  function responderErro(res: ServerResponse, erro: unknown, cabecalhos: Cabecalhos): void {
     if (res.headersSent) return void res.destroy();
     const [status, corpo, extras] = traduzirErro(erro);
     if (status >= 500) registrarErro(erro);
-    enviarJson(res, status, corpo, { 'Cache-Control': 'no-store', ...extras });
+    enviarJson(res, status, corpo, { ...cabecalhos, 'Cache-Control': 'no-store', ...extras });
   }
 
   return createServer((req, res) => {
-    rotear(req, res).catch((erro) => responderErro(res, erro));
+    let caminho: string;
+    try {
+      // Só a forma de origem ("/caminho"). Concatenar em vez de usar base: com base, "//x/..." vira host e o caminho perde o "//x".
+      const alvo = req.url ?? '/';
+      if (!alvo.startsWith('/')) throw new Error('alvo fora da forma de origem');
+      caminho = new URL('http://servidor' + alvo).pathname;
+    } catch {
+      return responderErro(res, new ErroHttp(400, 'Endereço inválido.'), {});
+    }
+    rotear(req, res, caminho).catch((erro) => responderErro(res, erro, ehDoPainel(caminho) ? CABECALHOS_PAINEL : {}));
   });
 }
 
