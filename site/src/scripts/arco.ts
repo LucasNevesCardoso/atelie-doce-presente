@@ -10,7 +10,7 @@ export interface Tela { vw: number; vh: number; H: number; faixa?: { teto: numbe
 /** Medidas de um quadro: a tela, o topo da seção e o relógio. `parado`: sem balanço (movimento reduzido). */
 export interface Quadro extends Tela { top: number; now: number; parado: boolean }
 
-// |k|: dx, dy, altura, rz, ry (unidades u, graus). No celular dx e altura vêm de ALTURA_FONE e das larguras reais.
+// |k|: dx (não usado: x vem das larguras reais), dy, altura no desktop, rz, ry (unidades u, graus).
 const SLOTS = [[0, 0, 430, 0, 0], [245, 24, 330, 4, 16], [452, 44, 312, 8, 26], [660, 80, 296, 12, 34], [860, 118, 280, 15, 40]];
 // celular: o ativo do mesmo tamanho, vizinhos bem menores (atrás, sem cobrir o ativo)
 const ALTURA_FONE = [430, 290, 250, 230, 210];
@@ -43,17 +43,19 @@ function encaixe(q: Tela) {
 export const unidade = (q: Tela) => unidadeBase(q) * (ehFone(q.vw) ? encaixe(q).k : 1);
 /** Centro do arco (o produto ativo), em px, relativo ao topo da seção. */
 export const centroY = (q: Tela) => (ehFone(q.vw) ? encaixe(q).cy : q.H / 2 - 78 * unidade(q));
-/** Espaço livre entre duas caixas no celular, em px. */
-const folgaFone = (vw: number) => Math.max(12, 0.04 * vw);
+/** Espaço livre entre duas caixas, em px. */
+const folga = (q: Tela) => (ehFone(q.vw) ? Math.max(12, 0.04 * q.vw) : 28 * unidade(q));
 const alturaFone = (slot: number, u: number) => ALTURA_FONE[Math.min(slot, 4)] * u * HS;
+/** Altura da caixa no lugar `slot` (0 = ativo), em px. */
+const altura = (slot: number, u: number, fone: boolean) => (fone ? alturaFone(slot, u) : SLOTS[Math.min(slot, 4)][2] * u * HS);
 
 /**
- * Celular: distância do centro até a caixa j com o produto P parado no centro. As caixas ficam em fila,
- * cada uma a `folga` da anterior, pela largura real de cada produto naquele lugar: nunca se sobrepõem.
+ * Distância do centro até a caixa j com o produto P parado no centro. As caixas ficam em fila, cada uma a
+ * `folga` da anterior, pela largura real de cada produto naquele lugar: nunca se sobrepõem, em qualquer tela.
  */
-function distanciaFone(j: number, P: number, largura: readonly number[], u: number, folga: number) {
+function distancia(j: number, P: number, largura: readonly number[], u: number, folga: number, fone: boolean) {
   const N = largura.length, n = j - P, s = Math.sign(n);
-  const meia = (jj: number, slot: number) => (largura[mod(jj, N)] * alturaFone(slot, u)) / 2;
+  const meia = (jj: number, slot: number) => (largura[mod(jj, N)] * altura(slot, u, fone)) / 2;
   let x = 0;
   for (let m = 1; m <= Math.abs(n); m++) x += meia(P + s * (m - 1), m - 1) + folga + meia(P + s * m, m);
   return s * x;
@@ -61,7 +63,7 @@ function distanciaFone(j: number, P: number, largura: readonly number[], u: numb
 
 /** Quanto o dedo anda para trocar um produto, em px: a distância até o vizinho da direita do produto P. */
 export const passoPx = (q: Tela, largura: readonly number[], P: number) =>
-  ehFone(q.vw) ? distanciaFone(P + 1, P, largura, unidade(q), folgaFone(q.vw)) : 245 * unidade(q);
+  distancia(P + 1, P, largura, unidade(q), folga(q), ehFone(q.vw));
 
 /**
  * `pos`: posição contínua do arco (0 = produto 0 no centro). `largura[i]`: largura/altura da caixa do produto i.
@@ -72,7 +74,7 @@ export function layoutArco(pos: number, largura: readonly number[], q: Quadro): 
   const u = unidade(q), fone = ehFone(q.vw);
   const cx = q.vw / 2, cy = q.top + centroY(q);
   const base = Math.floor(pos), t = pos - base, out: Colocada[] = [];
-  const folga = folgaFone(q.vw);
+  const g = folga(q);
   for (let j = base - 5; j <= base + 5; j++) {
     const k = j - pos, a = Math.min(Math.abs(k), 4), i = Math.floor(a), f = a - i;
     const A = SLOTS[i], B = SLOTS[Math.min(i + 1, 4)];
@@ -84,9 +86,9 @@ export function layoutArco(pos: number, largura: readonly number[], q: Quadro): 
       j, prod: mod(j, N),
       e: {
         // na troca, cada caixa vai em linha reta entre os dois quadros parados: a folga entre elas nunca fica negativa
-        x: cx + (fone ? lerp(distanciaFone(j, base, largura, u, folga), distanciaFone(j, base + 1, largura, u, folga), t) : s * v(0) * u),
+        x: cx + lerp(distancia(j, base, largura, u, g, fone), distancia(j, base + 1, largura, u, g, fone), t),
         y: cy + v(1) * u - (0.5 * b + 0.5) * BALANCO * u,
-        h: fone ? lerp(alturaFone(i, u), alturaFone(i + 1, u), f) : v(2) * u * HS,
+        h: lerp(altura(i, u, fone), altura(i + 1, u, fone), f),
         rz: s * v(3) + 0.4 * b, ry: s * v(4), z: -Math.abs(k) * 34 * u, op,
       },
     });
