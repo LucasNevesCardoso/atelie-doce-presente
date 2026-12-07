@@ -29,7 +29,7 @@ export function iniciarPorDentro(opts: {
 
   const TXT = [
     { t: '', d: '' },
-    { t: 'Rótulo', d: 'Nome, peso e descrição copiados da embalagem da marca. Ingredientes e alergênicos: consulte o rótulo.' },
+    { t: 'Rótulo', d: 'Nome, peso e descrição da página do produto da marca, sem adjetivos de propaganda. Ingredientes e alergênicos: consulte o rótulo.' },
     { t: 'Como pedir', d: 'Adicione ao pedido e envie a lista pelo WhatsApp. Preço e disponibilidade são confirmados na conversa.' },
     { t: '', d: '' },
   ];

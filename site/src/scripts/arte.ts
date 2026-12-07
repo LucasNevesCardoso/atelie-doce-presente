@@ -168,7 +168,7 @@ function linhas(g: CanvasRenderingContext2D, txt: string, max: number, n: number
   return out;
 }
 
-/** Verso: ficha com nome, peso e descrição copiados da página da marca; alergênicos sempre "consulte o rótulo". */
+/** Verso: ficha com nome, peso e descrição da página do produto da marca, sem adjetivos de propaganda; alergênicos sempre "consulte o rótulo". */
 export function verso(p: Produto, W = 512): HTMLCanvasElement {
   const H = Math.round(W * BH), cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
