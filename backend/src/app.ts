@@ -8,6 +8,7 @@ import { criarServicoPrecos, type ServicoPrecos } from './aplicacao/precos.ts';
 import type { Configuracao, ConfiguracaoBanco, ConfiguracaoCaptcha } from './config.ts';
 import { verificadorDesligado, verificadorTurnstile } from './infra/captcha.ts';
 import { carregarCatalogoCsv, catalogoAberto } from './infra/catalogo-csv.ts';
+import { espelhoCsv } from './infra/espelho-csv.ts';
 import { senhasScrypt, tokensAleatorios } from './infra/seguranca.ts';
 import { repositoriosSqlite } from './infra/sqlite/repositorios.ts';
 import { repositoriosSupabase } from './infra/supabase/repositorios.ts';
@@ -65,7 +66,14 @@ export async function criarAplicacao(config: Configuracao, opcoes: OpcoesAplicac
     hashFalso: await senhasScrypt.gerarHash(tokensAleatorios.gerar()),
   });
 
-  const precos = criarServicoPrecos({ precos: repositorios.precos, catalogo, relogio, fusoLoja: config.fusoLoja });
+  const precos = criarServicoPrecos({
+    precos: repositorios.precos,
+    catalogo,
+    relogio,
+    fusoLoja: config.fusoLoja,
+    espelho: config.precosCsv ? espelhoCsv(config.precosCsv) : null,
+    registrarErro: opcoes.registrarErro,
+  });
 
   const servidor = criarServidor({
     autenticacao,

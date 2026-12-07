@@ -54,6 +54,17 @@ A importação é tudo ou nada. Se uma linha tiver erro, nada é gravado. O pain
   - código cujo nome na linha é de outro produto.
 - A planilha também aceita CSV com as mesmas colunas, separado por `;`.
 
+## Cópia dos preços para o site (`PRECOS_CSV`)
+
+- O banco é a fonte dos preços. Com `PRECOS_CSV` preenchido no `.env` local (ex.: `../dados/precos-aprovados.csv`), cada importação confirmada também regrava esse arquivo com os preços vigentes, os mesmos de `/api/precos`.
+- Formato de `precos-aprovados.csv`: UTF-8 sem BOM, separado por vírgula, colunas `sku,produto,peso,preco_venda,valido_ate,aprovado_por`.
+  - `preco_venda` usa ponto decimal (`89.90`).
+  - `valido_ate` fica vazio quando o preço vale até a próxima importação.
+  - `aprovado_por` = usuário do painel + data da importação (`admin 2026-12-05`).
+- A gravação é atômica: um arquivo temporário na mesma pasta, depois a troca. O arquivo nunca fica pela metade.
+- Se a gravação falhar, a importação continua valendo. O painel mostra um aviso e o erro vai para o log do servidor.
+- Sem `PRECOS_CSV`, nada é gravado fora do banco. O arquivo fica fora do git.
+
 ## Banco (Supabase, plano gratuito)
 
 1. Aplique `supabase/migrations/20261205120000_precos_e_painel.sql` no projeto.

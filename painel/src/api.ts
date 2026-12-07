@@ -46,7 +46,7 @@ export const api = {
   sair: () => chamar<void>('DELETE', 'sessao'),
   previa: (arquivoBase64: string) => chamar<Analise & { assinatura: string }>('POST', 'importacoes/previa', { arquivoBase64 }),
   importar: (arquivoBase64: string, arquivoNome: string, assinaturaPrevia: string) =>
-    chamar<Analise & { importacaoId: number }>('POST', 'importacoes', { arquivoBase64, arquivoNome, assinaturaPrevia }),
+    chamar<Analise & { importacaoId: number; avisoEspelho?: string }>('POST', 'importacoes', { arquivoBase64, arquivoNome, assinaturaPrevia }),
   precos: () => chamar<{ precos: PrecoNoPainel[] }>('GET', 'precos'),
   importacoes: () => chamar<{ importacoes: Importacao[] }>('GET', 'importacoes'),
 };

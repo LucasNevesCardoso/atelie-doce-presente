@@ -28,6 +28,8 @@ export interface Configuracao {
   readonly captcha: ConfiguracaoCaptcha | null;
   readonly banco: ConfiguracaoBanco;
   readonly catalogoCsv: string | null;
+  /** Cópia dos preços vigentes para o build do site (PRECOS_CSV); null = não grava. */
+  readonly precosCsv: string | null;
   /** Endereço secreto do painel administrativo (PAINEL_ROTA). Nunca vai para log, doc ou repositório. */
   readonly painelRota: string;
   readonly pastaPainel: string;
@@ -83,6 +85,7 @@ export function lerConfiguracao(env: NodeJS.ProcessEnv = process.env): Configura
     captcha: lerCaptcha(ler, cookieSeguro),
     banco: lerBanco(ler, obrigatorio),
     catalogoCsv: caminho('CATALOGO_CSV'),
+    precosCsv: caminho('PRECOS_CSV'),
     painelRota: lerPainelRota(ler('PAINEL_ROTA')),
     pastaPainel: caminho('PAINEL_DIST', '../painel/dist') ?? resolve(PASTA_BACKEND, '../painel/dist'),
     pastaSite: caminho('SITE_DIST'),

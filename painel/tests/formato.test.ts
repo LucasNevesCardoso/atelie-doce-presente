@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { dataCurta, dataHora, paraBase64, precoExibido, reais, rotuloDaLinha, temOQueImportar, textoDoResumo } from '../src/formato.ts';
+import { avisosDaImportacao, dataCurta, dataHora, paraBase64, precoExibido, reais, rotuloDaLinha, temOQueImportar, textoDoResumo } from '../src/formato.ts';
 
 describe('reais', () => {
   it('formata centavos com milhar e vírgula', () => {
@@ -79,5 +79,16 @@ describe('paraBase64', () => {
     const bytes = new Uint8Array(100_000).map((_, i) => (i * 31) % 256);
     assert.equal(paraBase64(bytes), Buffer.from(bytes).toString('base64'));
     assert.equal(paraBase64(new Uint8Array()), '');
+  });
+});
+describe('avisos depois de importar', () => {
+  const resumo = { total: 2, novos: 2, baixas: 0, altas: 0, iguais: 0, ignoradas: 0, comErro: 0 };
+  it('só a confirmação quando a cópia para o site deu certo (ou não está ligada)', () => {
+    assert.deepEqual(avisosDaImportacao({ resumo }), [{ texto: 'Preços importados: 2 linha(s) · 2 novo(s).', tipo: 'ok' }]);
+  });
+  it('cópia para o site falhou: confirmação + aviso de erro', () => {
+    const avisos = avisosDaImportacao({ resumo, avisoEspelho: 'A cópia para o site não foi atualizada.' });
+    assert.deepEqual(avisos.map((a) => a.tipo), ['ok', 'erro']);
+    assert.equal(avisos[1]?.texto, 'A cópia para o site não foi atualizada.');
   });
 });
