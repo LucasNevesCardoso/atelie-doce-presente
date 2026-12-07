@@ -1,39 +1,22 @@
 // Junta catálogo da temporada + preços aprovados + contato → src/data/site.json
-// Regras: preço só de ../dados/precos-aprovados.csv vigente; foto só se registrada em src/assets/FONTES.md.
+// Regras: preço só de ../dados/precos-aprovados.csv vigente (validade em branco vale); foto só se registrada em src/assets/FONTES.md.
 // Imagens: src/assets/produtos/ e src/assets/texturas/ (copiadas por `npm run assets`).
 import { writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { TEXTURAS, lerCsv as csv, lerTexto as ler, arquivosRegistrados, configPublicacao } from './comum.mjs';
+import { TEXTURAS, lerCsv as csv, lerTexto as ler, arquivosRegistrados, configPublicacao, precosAprovados } from './comum.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OP = resolve(SITE, '..');
 const ASSETS = join(SITE, 'src', 'assets');
 const arquivoAsset = (f) => (f.startsWith('texturas/') ? join(ASSETS, f) : join(ASSETS, 'produtos', f));
 
-function data(s) {
-  if (!s) return null;
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59);
-  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (m) return new Date(+m[3], +m[2] - 1, +m[1], 23, 59, 59);
-  return null;
-}
-
-// Preço: só linha com preco_venda, valido_ate vigente e aprovado_por preenchido.
+// Preço: ../dados/precos-aprovados.csv (espelho do backend). Regras em precosAprovados (comum.mjs):
+// precisa de preco_venda e aprovado_por; valido_ate em branco vale até a próxima importação; data passada = "consulte".
 function precos() {
   const p = join(OP, 'dados', 'precos-aprovados.csv');
-  if (!existsSync(p)) return new Map();
-  const hoje = new Date();
-  const m = new Map();
-  for (const r of csv(ler(p))) {
-    const valor = Number(String(r.preco_venda || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
-    const ate = data(r.valido_ate);
-    if (!r.sku || !valor || !ate || ate < hoje || !r.aprovado_por) continue;
-    m.set(r.sku, { valor, valido_ate: r.valido_ate });
-  }
-  return m;
+  return existsSync(p) ? precosAprovados(ler(p)) : new Map();
 }
 
 // Contato: ../dados/contato.md (operação local) ou variáveis ADP_WHATSAPP / ADP_HORARIO / ADP_INSTAGRAM (build na nuvem).

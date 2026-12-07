@@ -33,6 +33,33 @@ export function lerCsv(texto) {
   return resto.map((l) => Object.fromEntries(cab.map((k, i) => [k.trim(), (l[i] ?? '').trim()])));
 }
 
+// Fim do dia (hora local) de "2026-12-31" ou "31/12/2026"; texto que não é data → null.
+function fimDoDia(s) {
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59);
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1], 23, 59, 59);
+  return null;
+}
+
+/**
+ * Preços de ../dados/precos-aprovados.csv (o espelho que o backend grava a cada importação) → Map sku → { valor, valido_ate }.
+ * Vale a linha com sku, preco_venda > 0 e aprovado_por. valido_ate em branco = vale até a próxima importação,
+ * como na API; data passada ou ilegível = fica de fora ("consulte").
+ */
+export function precosAprovados(texto, agora = new Date()) {
+  const tabela = new Map();
+  for (const r of lerCsv(texto)) {
+    const valor = Number(String(r.preco_venda || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+    const validoAte = r.valido_ate || '';
+    const ate = validoAte ? fimDoDia(validoAte) : null;
+    if (!r.sku || !(valor > 0) || !r.aprovado_por) continue;
+    if (validoAte && (!ate || ate < agora)) continue;
+    tabela.set(r.sku, { valor, valido_ate: validoAte });
+  }
+  return tabela;
+}
+
 // Endereço https sem usuário, busca nem âncora (http só para localhost/127.0.0.1). Vazio → ''; inválido → null.
 function endereco(valor) {
   const v = String(valor ?? '').trim();
