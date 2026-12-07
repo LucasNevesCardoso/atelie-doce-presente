@@ -3,9 +3,10 @@ import { ErroConcorrencia, ErroValidacao } from '../dominio/erros.ts';
 import { descontoPercentual } from '../dominio/regra-preco.ts';
 import { estaVigente, hojeNoFuso } from '../dominio/validade.ts';
 import { analisarImportacao, type AnaliseImportacao } from './analisar-importacao.ts';
+import { linhasDoEspelho } from './espelho-precos.ts';
 import { gerarModeloPlanilha } from './modelo-planilha.ts';
 import { lerPlanilhaDePrecos } from './planilha-precos.ts';
-import type { Administrador, Catalogo, ImportacaoRegistrada, PrecoNoPainel, Relogio, RepositorioPrecos } from './portas.ts';
+import type { Administrador, Catalogo, EspelhoPrecos, ImportacaoRegistrada, PrecoNoPainel, Relogio, RepositorioPrecos } from './portas.ts';
 
 /** Planilha com erro: leva a análise completa para o painel mostrar o que corrigir. */
 export class ErroImportacaoRecusada extends Error {
@@ -47,9 +48,20 @@ export interface PedidoImportacao {
   readonly administrador: Administrador;
 }
 
+export interface ResultadoImportacao {
+  readonly importacaoId: number;
+  readonly analise: AnaliseImportacao;
+  /** A importação valeu, mas a cópia em CSV para o site não foi atualizada. */
+  readonly avisoEspelho?: string;
+}
+
+/** Mensagem para o painel: sem caminho de arquivo nem detalhe do erro (esses vão só para o log). */
+export const AVISO_ESPELHO_FALHOU =
+  'Os preços foram importados, mas a cópia para o site (precos-aprovados.csv) não foi atualizada. Avise o suporte técnico e não publique o site antes disso.';
+
 export interface ServicoPrecos {
   previa(arquivo: Uint8Array): Promise<PreviaImportacao>;
-  importar(pedido: PedidoImportacao): Promise<{ importacaoId: number; analise: AnaliseImportacao }>;
+  importar(pedido: PedidoImportacao): Promise<ResultadoImportacao>;
   listarPublicos(): Promise<PrecoVisivel[]>;
   listarNoPainel(): Promise<PrecoParaPainel[]>;
   importacoesRecentes(): Promise<ImportacaoRegistrada[]>;
@@ -62,12 +74,35 @@ export interface DependenciasPrecos {
   readonly catalogo: Catalogo;
   readonly relogio: Relogio;
   readonly fusoLoja: string;
+  /** null = sem PRECOS_CSV: nada é gravado fora do banco. */
+  readonly espelho?: EspelhoPrecos | null;
+  readonly registrarErro?: (erro: unknown) => void;
 }
 
 const IMPORTACOES_NO_HISTORICO = 30;
+/** Histórico consultado para saber quem aprovou cada preço do espelho. */
+const IMPORTACOES_PARA_O_ESPELHO = 1000;
 
 export function criarServicoPrecos(dep: DependenciasPrecos): ServicoPrecos {
   const hoje = () => hojeNoFuso(dep.fusoLoja, dep.relogio.agora());
+  const registrarErro = dep.registrarErro ?? ((erro: unknown) => console.error(erro));
+  // Uma gravação do espelho por vez: o arquivo sempre termina com a foto do banco mais recente.
+  let filaDoEspelho: Promise<unknown> = Promise.resolve();
+
+  async function atualizarEspelho(espelho: EspelhoPrecos): Promise<string | undefined> {
+    const vez = filaDoEspelho.then(async () => {
+      const [precos, importacoes] = await Promise.all([dep.precos.listar(), dep.precos.listarImportacoes(IMPORTACOES_PARA_O_ESPELHO)]);
+      await espelho.gravar(linhasDoEspelho(precos, importacoes, { fuso: dep.fusoLoja, hoje: hoje() }));
+    });
+    filaDoEspelho = vez.catch(() => {});
+    try {
+      await vez;
+      return undefined;
+    } catch (erro) {
+      registrarErro(new Error('espelho dos preços (PRECOS_CSV) não foi gravado', { cause: erro }));
+      return AVISO_ESPELHO_FALHOU;
+    }
+  }
 
   async function analisar(arquivo: Uint8Array): Promise<PreviaImportacao> {
     const planilha = lerPlanilhaDePrecos(arquivo);
@@ -95,7 +130,8 @@ export function criarServicoPrecos(dep: DependenciasPrecos): ServicoPrecos {
         },
         analise.aGravar,
       );
-      return { importacaoId, analise };
+      const avisoEspelho = dep.espelho ? await atualizarEspelho(dep.espelho) : undefined;
+      return avisoEspelho ? { importacaoId, analise, avisoEspelho } : { importacaoId, analise };
     },
 
     async listarPublicos() {

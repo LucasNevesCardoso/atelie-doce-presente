@@ -1,7 +1,7 @@
 import { analiseDoErro, api, ErroApi, URL_MODELO_PLANILHA } from '../api.ts';
 import { aviso, el, trocarConteudo } from '../dom.ts';
 import {
-  dataCurta, paraBase64, reais, rotuloDaLinha, TAMANHO_MAXIMO_PLANILHA, temOQueImportar, textoDoResumo,
+  avisosDaImportacao, dataCurta, paraBase64, reais, rotuloDaLinha, TAMANHO_MAXIMO_PLANILHA, temOQueImportar, textoDoResumo,
 } from '../formato.ts';
 import type { Analise, LinhaAnalisada } from '../tipos.ts';
 import { celulaPreco, tabela, tag } from './componentes.ts';
@@ -83,9 +83,9 @@ export function telaImportar(aoImportar: () => void, aoPerderSessao: () => void)
     confirmar.disabled = true;
     trocarConteudo(mensagem, aviso('Gravando os preços…'));
     try {
-      const { resumo } = await api.importar(planilha.base64, planilha.nome, planilha.assinatura);
+      const resposta = await api.importar(planilha.base64, planilha.nome, planilha.assinatura);
       limpar();
-      trocarConteudo(mensagem, aviso(`Preços importados: ${textoDoResumo(resumo)}.`, 'ok'));
+      trocarConteudo(mensagem, ...avisosDaImportacao(resposta).map((a) => aviso(a.texto, a.tipo)));
       aoImportar();
     } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 409) {

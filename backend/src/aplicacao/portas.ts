@@ -130,6 +130,23 @@ export interface RepositorioPrecos {
   listarImportacoes(limite: number): Promise<ImportacaoRegistrada[]>;
 }
 
+/** Uma linha de precos-aprovados.csv: preço vigente com quem aprovou. */
+export interface LinhaEspelhoPreco {
+  readonly sku: string;
+  readonly produto: string;
+  readonly peso: string;
+  readonly precoCentavos: number;
+  readonly validoAte: DataIso | null;
+  /** Usuário do painel + data da importação, ex.: "admin 2026-12-05". */
+  readonly aprovadoPor: string;
+}
+
+/** Cópia dos preços vigentes para o build do site (PRECOS_CSV). O banco continua sendo a fonte. */
+export interface EspelhoPrecos {
+  /** Troca o arquivo inteiro de uma vez; falha sem deixar arquivo pela metade. */
+  gravar(linhas: readonly LinhaEspelhoPreco[]): Promise<void>;
+}
+
 /** Tudo que a aplicação precisa do banco. */
 export interface Repositorios {
   readonly administradores: RepositorioAdministradores;

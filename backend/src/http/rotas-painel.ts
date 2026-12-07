@@ -101,13 +101,13 @@ export function criarApiPainel(op: OpcoesPainel) {
         const arquivo = arquivoDoCorpo(corpo);
         const assinaturaPrevia = textoDoCampo(corpo, 'assinaturaPrevia');
         if (!assinaturaPrevia) throw new ErroHttp(400, 'Gere a prévia antes de importar.');
-        const { importacaoId, analise } = await precos.importar({
+        const { importacaoId, analise, avisoEspelho } = await precos.importar({
           arquivo,
           arquivoNome: textoDoCampo(corpo, 'arquivoNome'),
           assinaturaPrevia,
           administrador,
         });
-        json(res, 201, { importacaoId, ...analiseParaJson(analise) });
+        json(res, 201, { importacaoId, ...analiseParaJson(analise), ...(avisoEspelho ? { avisoEspelho } : {}) });
       },
     },
     'GET importacoes': {

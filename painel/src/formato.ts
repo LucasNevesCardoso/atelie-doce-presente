@@ -74,6 +74,18 @@ export function textoDoResumo(r: Resumo): string {
   return partes.filter(Boolean).join(' · ');
 }
 
+export interface AvisoNaTela {
+  readonly texto: string;
+  readonly tipo: 'ok' | 'erro';
+}
+
+/** Mensagens depois de importar: a confirmação e, se a cópia em CSV para o site falhou, o aviso do servidor. */
+export function avisosDaImportacao(r: { readonly resumo: Resumo; readonly avisoEspelho?: string }): AvisoNaTela[] {
+  const avisos: AvisoNaTela[] = [{ texto: `Preços importados: ${textoDoResumo(r.resumo)}.`, tipo: 'ok' }];
+  if (r.avisoEspelho) avisos.push({ texto: r.avisoEspelho, tipo: 'erro' });
+  return avisos;
+}
+
 /** Há algo para gravar? (planilha sem erro e com pelo menos um preço preenchido) */
 export function temOQueImportar(r: Resumo, valida: boolean): boolean {
   return valida && r.novos + r.baixas + r.altas + r.iguais > 0;

@@ -1,10 +1,12 @@
 // Testes ponta a ponta: servidor HTTP real + SQLite em memória + relógio controlado.
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lerXlsx, escreverXlsx } from '../../src/compartilhado/xlsx.ts';
+import { PASTA_BACKEND } from '../../src/config.ts';
 import { CAPTCHA_OK, SENHA, subirServidor, USUARIO, type ServidorDeTeste } from '../apoio.ts';
 
 const HORA = 3600 * 1000;
@@ -551,6 +553,90 @@ describe('importação de preços', () => {
   it('planilha padrão exige login', async (t) => {
     t.after(fechar);
     assert.equal((await s.pedir(s.api('modelo.xlsx'))).status, 401);
+  });
+});
+
+describe('espelho dos preços em CSV (PRECOS_CSV)', () => {
+  type LinhaCsv = Record<string, string>;
+  let pasta: string;
+  let lerCsvDoSite: (texto: string) => LinhaCsv[];
+  before(async () => {
+    pasta = await mkdtemp(join(tmpdir(), 'espelho-api-'));
+    // o mesmo leitor que o build do site usa (site/scripts/comum.mjs)
+    const comum = pathToFileURL(fileURLToPath(new URL('../../../site/scripts/comum.mjs', import.meta.url))).href;
+    ({ lerCsv: lerCsvDoSite } = (await import(comum)) as { lerCsv: (texto: string) => LinhaCsv[] });
+  });
+  after(() => rm(pasta, { recursive: true, force: true }));
+
+  /** Mesma conta do build do site (gerar-dados.mjs) para o preco_venda, em centavos. */
+  const centavosComoOSite = (texto: string) =>
+    Math.round(Number(texto.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')) * 100);
+
+  async function subirComEspelho(nome: string) {
+    const destino = join(pasta, nome, 'precos-aprovados.csv');
+    await mkdir(join(pasta, nome));
+    const s = await subirServidor({ precosCsv: destino });
+    return { s, destino, cookie: await s.entrar() };
+  }
+
+  it('cada importação deixa o CSV igual a /api/precos', async (t) => {
+    const { s, destino, cookie } = await subirComEspelho('igual');
+    t.after(() => s.fechar());
+
+    const r1 = await importar(s, cookie, csv('panetone;89,90;06/12/2026', 'trufa-ao-leite;4,90;'));
+    assert.equal(r1.status, 201);
+    assert.equal(((await r1.json()) as { avisoEspelho?: string }).avisoEspelho, undefined);
+    let texto = await readFile(destino, 'utf8');
+    assert.equal(texto.split('\n')[0], 'sku,produto,peso,preco_venda,valido_ate,aprovado_por');
+    let linhas = lerCsvDoSite(texto);
+    assert.deepEqual(linhas.find((l) => l.sku === 'panetone'), {
+      sku: 'panetone', produto: 'Panetone Trufado', peso: '750 g', preco_venda: '89.90', valido_ate: '2026-12-06', aprovado_por: `${USUARIO} 2026-12-05`,
+    });
+    const comoMapa = (ls: LinhaCsv[]) => new Map(ls.map((l) => [l.sku!, centavosComoOSite(l.preco_venda!)]));
+    const daApi = async () => new Map([...(await precosPublicos(s))].map(([sku, p]) => [sku, p.precoCentavos]));
+    assert.deepEqual(comoMapa(linhas), await daApi());
+
+    // três dias depois o panetone venceu e a caixa entrou: o CSV acompanha a API
+    s.relogio.avancar(72 * HORA);
+    assert.equal((await importar(s, await s.entrar(), csv('caixa-bombons;39,90;', 'trufa-ao-leite;4,50;'))).status, 201);
+    texto = await readFile(destino, 'utf8');
+    linhas = lerCsvDoSite(texto);
+    assert.deepEqual(comoMapa(linhas), await daApi());
+    assert.deepEqual([...comoMapa(linhas).keys()].sort(), ['caixa-bombons', 'trufa-ao-leite']);
+    assert.equal(linhas.find((l) => l.sku === 'caixa-bombons')?.aprovado_por, `${USUARIO} 2026-12-08`);
+    assert.deepEqual(await readdir(join(pasta, 'igual')), ['precos-aprovados.csv'], 'sem temporário largado');
+  });
+
+  it('escrita falha: a importação vale, o painel recebe um aviso e nada de temporário', async (t) => {
+    const { s, destino, cookie } = await subirComEspelho('falha');
+    t.after(() => s.fechar());
+    await mkdir(destino); // no lugar do arquivo há uma pasta: a troca do arquivo falha
+
+    const r = await importar(s, cookie, csv('panetone;89,90;'));
+    assert.equal(r.status, 201);
+    const corpo = (await r.json()) as { importacaoId: number; avisoEspelho?: string };
+    assert.ok(corpo.importacaoId > 0);
+    assert.match(corpo.avisoEspelho ?? '', /precos-aprovados\.csv/);
+    assert.doesNotMatch(corpo.avisoEspelho ?? '', /[\\/]/, 'o aviso não mostra o caminho do arquivo');
+    assert.equal((await precosPublicos(s)).get('panetone')?.precoCentavos, 8990, 'a importação continua valendo');
+    assert.deepEqual(await readdir(join(pasta, 'falha')), ['precos-aprovados.csv']);
+    assert.equal(s.erros.length, 1, 'a falha fica no log do servidor');
+  });
+
+  it('sem PRECOS_CSV: importa normalmente e não grava arquivo nenhum', async (t) => {
+    // lugares onde um padrão escondido gravaria: a pasta backend/ e a pasta dados/ da operação
+    const candidatos = [join(PASTA_BACKEND, 'precos-aprovados.csv'), join(PASTA_BACKEND, '..', 'dados', 'precos-aprovados.csv')];
+    const estado = () => Promise.all(candidatos.map((c) => stat(c).then((e) => `${e.size}:${e.mtimeMs}`, () => 'ausente')));
+    const antes = await estado();
+
+    const s = await subirServidor({ precosCsv: null });
+    t.after(() => s.fechar());
+    const r = await importar(s, await s.entrar(), csv('panetone;89,90;'));
+    assert.equal(r.status, 201);
+    assert.equal(((await r.json()) as { avisoEspelho?: string }).avisoEspelho, undefined);
+    assert.equal((await precosPublicos(s)).get('panetone')?.precoCentavos, 8990);
+    assert.deepEqual(await estado(), antes);
+    assert.deepEqual(s.erros, []);
   });
 });
 

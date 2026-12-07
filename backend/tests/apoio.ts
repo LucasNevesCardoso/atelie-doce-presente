@@ -52,6 +52,7 @@ export function configuracaoDeTeste(extra: Partial<Configuracao> = {}): Configur
     captcha: null,
     banco: { tipo: 'sqlite', caminho: ':memory:' },
     catalogoCsv: null,
+    precosCsv: null,
     painelRota: rotaDePainelAleatoria(),
     pastaPainel: fileURLToPath(new URL('./fixtures/painel', import.meta.url)),
     pastaSite: null,

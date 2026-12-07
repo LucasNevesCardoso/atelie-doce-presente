@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { criarLimiteTentativas } from '../../src/aplicacao/limite-tentativas.ts';
-import { lerConfiguracao } from '../../src/config.ts';
+import { resolve } from 'node:path';
+import { lerConfiguracao, PASTA_BACKEND } from '../../src/config.ts';
 import { senhasScrypt, tokensAleatorios } from '../../src/infra/seguranca.ts';
 import { relogioDeTeste, rotaDePainelAleatoria } from '../apoio.ts';
 
@@ -61,6 +62,11 @@ describe('configuração (.env)', () => {
     assert.equal(c.host, '127.0.0.1');
     assert.equal(c.banco.tipo, 'sqlite');
     assert.equal(c.cookieSeguro, false);
+  });
+  it('PRECOS_CSV: ausente ou vazio = sem espelho; relativo parte da pasta backend/', () => {
+    assert.equal(lerConfiguracao(base).precosCsv, null);
+    assert.equal(lerConfiguracao({ ...base, PRECOS_CSV: '   ' }).precosCsv, null);
+    assert.equal(lerConfiguracao({ ...base, PRECOS_CSV: '../dados/precos-aprovados.csv' }).precosCsv, resolve(PASTA_BACKEND, '../dados/precos-aprovados.csv'));
   });
   it('exige senha longa e usuário', () => {
     assert.throws(() => lerConfiguracao({ ...base, ADMIN_SENHA: 'curta' }), /12\+/);
