@@ -14,9 +14,10 @@ const arquivoAsset = (f) => (f.startsWith('texturas/') ? join(ASSETS, f) : join(
 
 // Preço: ../dados/precos-aprovados.csv (espelho do backend). Regras em precosAprovados (comum.mjs):
 // precisa de preco_venda e aprovado_por; valido_ate em branco vale até a próxima importação; data passada = "consulte".
-function precos() {
+// Preço ou data malformados (CSV editado à mão) ficam de fora e entram nos avisos do build.
+function precos(avisos) {
   const p = join(OP, 'dados', 'precos-aprovados.csv');
-  return existsSync(p) ? precosAprovados(ler(p)) : new Map();
+  return existsSync(p) ? precosAprovados(ler(p), new Date(), avisos) : new Map();
 }
 
 // Contato: ../dados/contato.md (operação local) ou variáveis ADP_WHATSAPP / ADP_HORARIO / ADP_INSTAGRAM (build na nuvem).
@@ -44,9 +45,9 @@ function fotosRegistradas() {
 
 const ativa = JSON.parse(ler(join(SITE, 'dados', 'temporada.json'))).ativa;
 const temporada = JSON.parse(ler(join(SITE, 'dados', 'temporadas', `${ativa}.json`)));
-const tabela = precos();
-const registradas = fotosRegistradas();
 const avisos = [];
+const tabela = precos(avisos);
+const registradas = fotosRegistradas();
 // Só para conferir o layout no computador: aceita foto sem registro. O checar.mjs reprova esse build.
 const TESTE = process.env.ADP_FOTOS_TESTE === '1';
 if (TESTE) avisos.push('MODO TESTE DE FOTOS: fotos sem registro aceitas. NÃO PUBLICAR este build.');
