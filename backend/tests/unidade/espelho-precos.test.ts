@@ -1,31 +1,27 @@
 // Espelho dos preços em CSV (PRECOS_CSV): linhas, formato do arquivo e gravação atômica.
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { linhasDoEspelho } from '../../src/aplicacao/espelho-precos.ts';
-import type { ImportacaoRegistrada, PrecoNoPainel } from '../../src/aplicacao/portas.ts';
+import type { PrecoAprovado } from '../../src/aplicacao/portas.ts';
 import { CABECALHO_ESPELHO, espelhoCsv, textoDoEspelho } from '../../src/infra/espelho-csv.ts';
 
-const RESUMO: ImportacaoRegistrada['resumo'] = { total: 1, novos: 1, altas: 0, baixas: 0, iguais: 0, ignoradas: 0, comErro: 0 };
-
-function preco(sku: string, centavos: number, validoAte: string | null, atualizadoEm: string): PrecoNoPainel {
-  return { sku, nome: `Nome ${sku}`, peso: '100 g', precoCentavos: centavos, precoAnteriorCentavos: null, validoAte, atualizadoEm };
+function aprovado(sku: string, centavos: number, validoAte: string | null, importacaoId: number, aprovadoPor: string, aprovadoEm: string): PrecoAprovado {
+  return {
+    sku, nome: `Nome ${sku}`, peso: '100 g', precoCentavos: centavos, precoAnteriorCentavos: null, validoAte,
+    atualizadoEm: aprovadoEm, importacaoId, aprovadoPor, aprovadoEm,
+  };
 }
 
 describe('linhas do espelho', () => {
-  const importacoes: ImportacaoRegistrada[] = [
-    { id: 2, usuario: 'gerente', arquivoNome: 'b.csv', resumo: RESUMO, criadaEm: '2026-12-06T02:30:00.000Z' },
-    { id: 1, usuario: 'admin', arquivoNome: 'a.csv', resumo: RESUMO, criadaEm: '2026-12-05T15:00:00.000Z' },
-  ];
-
   it('só preços vigentes, com produto, peso, validade e quem aprovou (usuário + data no fuso da loja)', () => {
     const linhas = linhasDoEspelho([
-      preco('panetone', 8990, '2026-12-31', '2026-12-05T15:00:00.000Z'),
-      preco('trufa', 490, null, '2026-12-06T02:30:00+00:00'), // mesmo instante, outro formato (Supabase)
-      preco('vencido', 1000, '2026-12-04', '2026-12-05T15:00:00.000Z'),
-    ], importacoes, { fuso: 'America/Sao_Paulo', hoje: '2026-12-05' });
+      aprovado('panetone', 8990, '2026-12-31', 1, 'admin', '2026-12-05T15:00:00.000Z'),
+      aprovado('trufa', 490, null, 2, 'gerente', '2026-12-06T02:30:00+00:00'), // formato do Supabase
+      aprovado('vencido', 1000, '2026-12-04', 1, 'admin', '2026-12-05T15:00:00.000Z'),
+    ], { fuso: 'America/Sao_Paulo', hoje: '2026-12-05' });
     assert.deepEqual(linhas, [
       { sku: 'panetone', produto: 'Nome panetone', peso: '100 g', precoCentavos: 8990, validoAte: '2026-12-31', aprovadoPor: 'admin 2026-12-05' },
       // 02:30 UTC de 06/12 ainda é 05/12 em São Paulo
@@ -33,8 +29,16 @@ describe('linhas do espelho', () => {
     ]);
   });
 
-  it('importação fora do histórico: aprovado_por continua preenchido', () => {
-    const [linha] = linhasDoEspelho([preco('panetone', 8990, null, '2026-11-01T12:00:00.000Z')], importacoes, { fuso: 'America/Sao_Paulo', hoje: '2026-12-05' });
+  it('duas importações no mesmo instante: cada preço fica com quem o gravou (vem do banco pela chave)', () => {
+    const linhas = linhasDoEspelho([
+      aprovado('a', 100, null, 1, 'admin', '2026-12-05T15:00:00.000Z'),
+      aprovado('b', 200, null, 2, 'gerente', '2026-12-05T15:00:00.000Z'),
+    ], { fuso: 'America/Sao_Paulo', hoje: '2026-12-05' });
+    assert.deepEqual(linhas.map((l) => l.aprovadoPor), ['admin 2026-12-05', 'gerente 2026-12-05']);
+  });
+
+  it('usuário vazio: aprovado_por continua preenchido', () => {
+    const [linha] = linhasDoEspelho([aprovado('a', 100, null, 1, '', '2026-11-01T12:00:00.000Z')], { fuso: 'America/Sao_Paulo', hoje: '2026-12-05' });
     assert.equal(linha?.aprovadoPor, 'painel administrativo 2026-11-01');
   });
 });
@@ -58,6 +62,14 @@ describe('texto do espelho (formato de precos-aprovados.csv)', () => {
 
   it('sem preço: só o cabeçalho (igual ao arquivo de hoje)', () => {
     assert.equal(textoDoEspelho([]), `${CABECALHO_ESPELHO}\n`);
+  });
+
+  it('sku é a chave do site: sai igual (só aspas se precisar), sem apóstrofo de fórmula', () => {
+    const texto = textoDoEspelho([
+      { sku: '-promo', produto: 'P', peso: '', precoCentavos: 100, validoAte: null, aprovadoPor: 'admin 2026-12-05' },
+      { sku: 'a,b', produto: 'Q', peso: '', precoCentavos: 100, validoAte: null, aprovadoPor: 'admin 2026-12-05' },
+    ]);
+    assert.deepEqual(texto.split('\n').slice(1, 3), ['-promo,P,,1.00,,admin 2026-12-05', '"a,b",Q,,1.00,,admin 2026-12-05']);
   });
 
   it('aspas em campo com vírgula, aspas ou quebra; fórmula de planilha neutralizada', () => {
@@ -91,6 +103,52 @@ describe('gravação atômica do espelho', () => {
     await mkdir(destino, { recursive: true }); // o destino é uma pasta: o rename falha
     await assert.rejects(espelhoCsv(destino).gravar([linha]));
     assert.deepEqual(await readdir(dir), ['precos-aprovados.csv']);
+  });
+
+  describe('arquivo preso no Windows (aberto em outro programa)', () => {
+    const preso = (codigo: string) => Object.assign(new Error(`${codigo}: arquivo em uso`), { code: codigo });
+    const semEspera = async () => {};
+
+    it('tenta trocar o arquivo de novo e grava quando ele é liberado', async () => {
+      const dir = join(pasta, 'preso-libera');
+      await mkdir(dir);
+      const destino = join(dir, 'precos-aprovados.csv');
+      let tentativas = 0;
+      const esperas: number[] = [];
+      await espelhoCsv(destino, {
+        renomear: async (de, para) => { if (++tentativas < 3) throw preso('EPERM'); await rename(de, para); },
+        esperar: async (ms) => { esperas.push(ms); },
+      }).gravar([linha]);
+      assert.equal(tentativas, 3);
+      assert.equal(esperas.length, 2);
+      assert.ok(esperas.every((ms) => ms > 0 && ms <= 1000), 'esperas curtas');
+      assert.equal(await readFile(destino, 'utf8'), textoDoEspelho([linha]));
+      assert.deepEqual(await readdir(dir), ['precos-aprovados.csv']);
+    });
+
+    it('continua preso: desiste depois de poucas tentativas, erro sobe e nada de temporário', async () => {
+      const dir = join(pasta, 'preso-sempre');
+      await mkdir(dir);
+      let tentativas = 0;
+      await assert.rejects(
+        espelhoCsv(join(dir, 'precos-aprovados.csv'), { renomear: async () => { tentativas++; throw preso('EBUSY'); }, esperar: semEspera }).gravar([linha]),
+        /EBUSY/,
+      );
+      assert.ok(tentativas >= 3 && tentativas <= 5, `tentativas: ${tentativas}`);
+      assert.deepEqual(await readdir(dir), []);
+    });
+
+    it('erro que não é de arquivo preso não tenta de novo', async () => {
+      const dir = join(pasta, 'outro-erro');
+      await mkdir(dir);
+      let tentativas = 0;
+      await assert.rejects(
+        espelhoCsv(join(dir, 'precos-aprovados.csv'), { renomear: async () => { tentativas++; throw preso('ENOENT'); }, esperar: semEspera }).gravar([linha]),
+        /ENOENT/,
+      );
+      assert.equal(tentativas, 1);
+      assert.deepEqual(await readdir(dir), []);
+    });
   });
 
   it('pasta inexistente: erro sobe', async () => {

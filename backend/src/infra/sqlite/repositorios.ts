@@ -3,7 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { ErroConcorrencia } from '../../dominio/erros.ts';
 import type {
-  ImportacaoRegistrada, NovaImportacao, NovoPrecoProduto, PrecoGravado, PrecoNoPainel, RepositorioAdministradores,
+  ImportacaoRegistrada, NovaImportacao, NovoPrecoProduto, PrecoAprovado, PrecoGravado, PrecoNoPainel, RepositorioAdministradores,
   RepositorioPrecos, RepositorioSessoes, Repositorios,
 } from '../../aplicacao/portas.ts';
 import { abrirSqlite, emTransacao } from './conexao.ts';
@@ -99,6 +99,14 @@ function precos(db: DatabaseSync): RepositorioPrecos {
   const listarTodos = db.prepare(`
     SELECT p.sku, p.nome, p.peso, a.preco_centavos, a.preco_anterior_centavos, a.valido_ate, a.atualizado_em
     FROM precos_atuais a JOIN produtos p ON p.sku = a.sku ORDER BY p.nome COLLATE NOCASE`);
+  const aprovados = db.prepare(`
+    SELECT p.sku, p.nome, p.peso, a.preco_centavos, a.preco_anterior_centavos, a.valido_ate, a.atualizado_em,
+           i.id AS importacao_id, i.criada_em, ad.usuario
+    FROM precos_atuais a
+    JOIN produtos p ON p.sku = a.sku
+    JOIN importacoes i ON i.id = a.importacao_id
+    JOIN administradores ad ON ad.id = i.administrador_id
+    ORDER BY p.sku`);
   const importacoesRecentes = db.prepare(`
     SELECT i.id, a.usuario, i.arquivo_nome, i.total_linhas, i.novos, i.baixas, i.altas, i.iguais, i.ignoradas, i.criada_em
     FROM importacoes i JOIN administradores a ON a.id = i.administrador_id ORDER BY i.id DESC LIMIT ?`);
@@ -149,6 +157,21 @@ function precos(db: DatabaseSync): RepositorioPrecos {
         }
         return id;
       });
+    },
+
+    async listarAprovados(): Promise<PrecoAprovado[]> {
+      return (aprovados.all() as Linha[]).map((l) => ({
+        sku: texto(l.sku),
+        nome: texto(l.nome),
+        peso: texto(l.peso),
+        precoCentavos: Number(l.preco_centavos),
+        precoAnteriorCentavos: numeroOuNulo(l.preco_anterior_centavos),
+        validoAte: textoOuNulo(l.valido_ate),
+        atualizadoEm: texto(l.atualizado_em),
+        importacaoId: Number(l.importacao_id),
+        aprovadoPor: texto(l.usuario),
+        aprovadoEm: texto(l.criada_em),
+      }));
     },
 
     async listarImportacoes(limite): Promise<ImportacaoRegistrada[]> {

@@ -1,7 +1,7 @@
 // Banco de produção: Supabase (Postgres) pela API REST, com a chave secreta do servidor.
 // O esquema está em backend/supabase/migrations/.
 import type {
-  ImportacaoRegistrada, PrecoGravado, PrecoNoPainel, RepositorioAdministradores, RepositorioPrecos, RepositorioSessoes, Repositorios,
+  ImportacaoRegistrada, PrecoAprovado, PrecoGravado, PrecoNoPainel, RepositorioAdministradores, RepositorioPrecos, RepositorioSessoes, Repositorios,
 } from '../../aplicacao/portas.ts';
 import { criarClienteRest, valorFiltro, type ClienteRest, type OpcoesSupabase } from './cliente.ts';
 
@@ -133,6 +133,29 @@ function precos(rest: ClienteRest): RepositorioPrecos {
         },
       });
       return Number(id);
+    },
+
+    async listarAprovados(): Promise<PrecoAprovado[]> {
+      // embute produto e importação (com o usuário) pelas chaves estrangeiras; só a chave secreta lê estas tabelas
+      const dados = await rest('GET',
+        'precos_atuais?select=sku,preco_centavos,preco_anterior_centavos,valido_ate,atualizado_em,' +
+        'produtos(nome,peso),importacoes(id,criada_em,administradores(usuario))&order=sku.asc');
+      return linhas(dados).map((l) => {
+        const produto = (l.produtos as Linha | null) ?? {};
+        const importacao = (l.importacoes as Linha | null) ?? {};
+        return {
+          sku: texto(l.sku),
+          nome: texto(produto.nome),
+          peso: texto(produto.peso),
+          precoCentavos: Number(l.preco_centavos),
+          precoAnteriorCentavos: numeroOuNulo(l.preco_anterior_centavos),
+          validoAte: textoOuNulo(l.valido_ate),
+          atualizadoEm: texto(l.atualizado_em),
+          importacaoId: Number(importacao.id),
+          aprovadoPor: texto((importacao.administradores as Linha | null)?.usuario),
+          aprovadoEm: texto(importacao.criada_em),
+        };
+      });
     },
 
     async listarImportacoes(limite): Promise<ImportacaoRegistrada[]> {

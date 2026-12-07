@@ -43,6 +43,19 @@ describe('repositório SQLite', () => {
     assert.equal(registro?.arquivoNome, 'precos.xlsx');
   });
 
+  it('listarAprovados liga cada preço à importação que o gravou, pela chave (mesmo no mesmo instante)', async () => {
+    const outroId = (await repos.administradores.criar('gerente', 'hash', AGORA)).id;
+    const primeira = await repos.precos.gravarImportacao(importacao(adminId), [linha('a', 1000, null), linha('b', 500, null)]);
+    // segunda importação no MESMO milissegundo, por outro usuário: casar pelo instante erraria
+    const segunda = await repos.precos.gravarImportacao(importacao(outroId), [linha('b', 600, 500)]);
+    const aprovados = new Map((await repos.precos.listarAprovados()).map((p) => [p.sku, p]));
+    assert.deepEqual(
+      [...aprovados.values()].map((p) => [p.sku, p.precoCentavos, p.importacaoId, p.aprovadoPor, p.aprovadoEm]).sort(),
+      [['a', 1000, primeira, 'admin', AGORA.toISOString()], ['b', 600, segunda, 'gerente', AGORA.toISOString()]],
+    );
+    assert.equal(aprovados.get('a')?.nome, 'A');
+  });
+
   it('preço mudou desde a análise: ErroConcorrencia e nada é gravado', async () => {
     await repos.precos.gravarImportacao(importacao(adminId), [linha('a', 1000, null)]);
     // a análise achava que "a" não tinha preço; outra importação já gravou 1000

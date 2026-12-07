@@ -106,6 +106,15 @@ export interface NovaImportacao {
   readonly criadaEm: Date;
 }
 
+/** Preço atual com a importação que o gravou (pela chave importacao_id) e quem a fez. */
+export interface PrecoAprovado extends PrecoNoPainel {
+  readonly importacaoId: number;
+  /** Usuário do painel que fez a importação. */
+  readonly aprovadoPor: string;
+  /** Instante da importação (criada_em). */
+  readonly aprovadoEm: string;
+}
+
 export interface ImportacaoRegistrada {
   readonly id: number;
   readonly usuario: string;
@@ -128,6 +137,8 @@ export interface RepositorioPrecos {
    */
   gravarImportacao(importacao: NovaImportacao, linhas: readonly NovoPrecoProduto[]): Promise<number>;
   listarImportacoes(limite: number): Promise<ImportacaoRegistrada[]>;
+  /** Preços atuais com a importação e o usuário que os gravaram (para o espelho em CSV). */
+  listarAprovados(): Promise<PrecoAprovado[]>;
 }
 
 /** Uma linha de precos-aprovados.csv: preço vigente com quem aprovou. */

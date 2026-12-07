@@ -97,6 +97,23 @@ describe('repositórios Supabase', () => {
     });
   });
 
+  it('listarAprovados embute produto e importação (com o usuário) pela chave estrangeira', async () => {
+    const { buscar, chamadas } = fetchFalso([{ corpo: [{
+      sku: 'panetone', preco_centavos: 8990, preco_anterior_centavos: null, valido_ate: '2026-12-31', atualizado_em: '2026-12-05T15:00:00+00:00',
+      produtos: { nome: 'Panetone Trufado', peso: '750 g' },
+      importacoes: { id: 4, criada_em: '2026-12-05T15:00:00+00:00', administradores: { usuario: 'admin' } },
+    }] }]);
+    const repos = repositoriosSupabase({ url: URL_PROJETO, chaveSecreta: 'sb_secret_x', fetch: buscar });
+    assert.deepEqual(await repos.precos.listarAprovados(), [{
+      sku: 'panetone', nome: 'Panetone Trufado', peso: '750 g', precoCentavos: 8990, precoAnteriorCentavos: null,
+      validoAte: '2026-12-31', atualizadoEm: '2026-12-05T15:00:00+00:00',
+      importacaoId: 4, aprovadoPor: 'admin', aprovadoEm: '2026-12-05T15:00:00+00:00',
+    }]);
+    assert.equal(chamadas[0]?.metodo, 'GET');
+    assert.equal(chamadas[0]?.url, `${URL_PROJETO}/rest/v1/precos_atuais?select=sku,preco_centavos,preco_anterior_centavos,valido_ate,atualizado_em,` +
+      'produtos(nome,peso),importacoes(id,criada_em,administradores(usuario))&order=sku.asc');
+  });
+
   it('sessão traz o administrador embutido', async () => {
     const { buscar } = fetchFalso([{ corpo: [{ administradores: { id: 7, usuario: 'admin' } }] }]);
     const repos = repositoriosSupabase({ url: URL_PROJETO, chaveSecreta: 'sb_secret_x', fetch: buscar });

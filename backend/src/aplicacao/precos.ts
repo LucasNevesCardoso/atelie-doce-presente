@@ -80,8 +80,6 @@ export interface DependenciasPrecos {
 }
 
 const IMPORTACOES_NO_HISTORICO = 30;
-/** Histórico consultado para saber quem aprovou cada preço do espelho. */
-const IMPORTACOES_PARA_O_ESPELHO = 1000;
 
 export function criarServicoPrecos(dep: DependenciasPrecos): ServicoPrecos {
   const hoje = () => hojeNoFuso(dep.fusoLoja, dep.relogio.agora());
@@ -91,8 +89,8 @@ export function criarServicoPrecos(dep: DependenciasPrecos): ServicoPrecos {
 
   async function atualizarEspelho(espelho: EspelhoPrecos): Promise<string | undefined> {
     const vez = filaDoEspelho.then(async () => {
-      const [precos, importacoes] = await Promise.all([dep.precos.listar(), dep.precos.listarImportacoes(IMPORTACOES_PARA_O_ESPELHO)]);
-      await espelho.gravar(linhasDoEspelho(precos, importacoes, { fuso: dep.fusoLoja, hoje: hoje() }));
+      const aprovados = await dep.precos.listarAprovados();
+      await espelho.gravar(linhasDoEspelho(aprovados, { fuso: dep.fusoLoja, hoje: hoje() }));
     });
     filaDoEspelho = vez.catch(() => {});
     try {
