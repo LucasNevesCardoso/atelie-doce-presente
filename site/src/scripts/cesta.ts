@@ -1,15 +1,15 @@
-// "Monte sua cesta": até MAX_CESTA presentes dentro da cesta, escolha pela miniatura, pedido pelo WhatsApp ou para a lista do pedido.
+// "Monte sua cesta": até MAX_CESTA presentes dentro da cesta, em escala real (o que couber), escolha pela miniatura, pedido pelo WhatsApp ou para a lista do pedido.
 import { gsap } from 'gsap';
 import { reduz, aoVer } from './motion';
 import { dims, nomeComPeso, type Produto } from './arte';
 import type { Pedido } from './pedido';
 import { lerCestaSalva } from './sessao';
-import { MAX_CESTA, CESTA_INICIAL, alternar, arranjoCesta, caixaDe, noRecorte } from './cesta-arranjo';
+import { MAX_CESTA, CESTA_INICIAL, alternar, arranjoCesta, cabe, caixaDe, noRecorte } from './cesta-arranjo';
 
 const CHAVE = 'adp-cesta';
 const X = '<svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>';
 /** Largura/altura da arte do presente: a foto recortada ou a caixa provisória. */
-const proporcao = (p: Produto) => { const d = dims(p); return d.pw / d.ph; };
+const presente = (p: Produto) => { const d = dims(p); return { prop: d.pw / d.ph, alturaCm: p.alturaCm }; };
 const num = (im: Element, prop: string) => gsap.getProperty(im, prop) as number;
 
 export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): string; pedido: Pedido; whatsapp: string; inicial(n: number): Produto[] }) {
@@ -23,7 +23,9 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
   const pr = document.getElementById('cesta-add') as HTMLButtonElement;
   const aviso = sec.querySelector<HTMLElement>('.cesta-aviso')!;
   const conta = sec.querySelector<HTMLElement>('.cesta-conta')!;
+  const cabem = (l: string[]) => cabe(l.map((s) => presente(porSku.get(s)!)));
   let itens = lerCestaSalva(sessionStorage.getItem(CHAVE), porSku, MAX_CESTA);
+  while (!cabem(itens)) itens = itens.slice(0, -1);
   let mexeu = itens.length > 0;
   const fotos = new Map<string, HTMLImageElement>();
 
@@ -41,7 +43,7 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
       if (reduz) im.remove();
       else gsap.to(im, { opacity: 0, scale: 0.7, duration: 0.22, ease: 'power2.in', onComplete: () => im.remove() });
     }
-    const lugares = arranjoCesta(itens.map((s) => proporcao(porSku.get(s)!)));
+    const lugares = arranjoCesta(itens.map((s) => presente(porSku.get(s)!)));
     itens.forEach((sku, i) => {
       let im = fotos.get(sku);
       const estreia = !im;
@@ -93,7 +95,7 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
     nomes.replaceChildren(...itens.map((s) => chip(porSku.get(s)!)));
     const n = itens.length;
     miniaturas.forEach((m) => m.setAttribute('aria-pressed', String(itens.includes(m.dataset.sku!))));
-    conta.textContent = `${n} de ${MAX_CESTA}`;
+    conta.textContent = `${n} ${n === 1 ? 'presente' : 'presentes'}`;
     wa.setAttribute('aria-disabled', String(n === 0));
     pr.disabled = n === 0;
     const t = encodeURIComponent(mensagem());
@@ -104,9 +106,10 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
 
   function por(sku: string) {
     mexeu = true;
-    const r = alternar(itens, sku);
+    const r = alternar(itens, sku, cabem);
     // a região fica sempre no DOM para o leitor de tela anunciar a troca do texto
-    aviso.textContent = r.cheia ? `A cesta tem ${MAX_CESTA} lugares. Tire um no × para trocar.` : '';
+    const motivo = itens.length >= MAX_CESTA ? `A cesta tem ${MAX_CESTA} lugares.` : 'Esse presente não cabe mais na cesta.';
+    aviso.textContent = r.cheia ? `${motivo} Tire um no × para trocar.` : '';
     if (r.cheia) {
       if (!reduz) gsap.fromTo(cena, { x: -10 }, { x: 0, duration: 0.5, ease: 'elastic.out(1, 0.3)' });
       return;
@@ -129,7 +132,7 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
   aoVer(sec, () => {
     if (mexeu || itens.length) return;
     opts.inicial(CESTA_INICIAL).forEach((p, i) => setTimeout(() => {
-      if (mexeu || itens.includes(p.sku)) return;
+      if (mexeu || itens.includes(p.sku) || !cabem([...itens, p.sku])) return;
       itens = [...itens, p.sku];
       desenhar(p.sku);
     }, reduz ? 0 : 250 + i * 200));

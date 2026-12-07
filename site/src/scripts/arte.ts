@@ -7,6 +7,8 @@ export interface Produto {
   destaque: number; cor: string; foto: Foto | null; descricao: string; preco: number | null;
   /** Preenchidos pela API de preços quando o preço baixou (antigo riscado). */
   precoAnterior?: number | null; descontoPct?: number;
+  /** Altura real da embalagem, de dados/medidas-produtos.csv. */
+  alturaCm?: number | null;
 }
 export interface Atlas { src: string; w: number; h: number }
 
