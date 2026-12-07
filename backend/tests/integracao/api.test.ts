@@ -579,6 +579,33 @@ describe('espelho dos preços em CSV (PRECOS_CSV)', () => {
     return { s, destino, cookie: await s.entrar() };
   }
 
+  it('ponta a ponta: valido_ate em branco → /api/precos → o site mostra o preço (API e build)', async (t) => {
+    const { s, destino, cookie } = await subirComEspelho('sem-validade');
+    t.after(() => s.fechar());
+    const site = (arquivo: string) => import(pathToFileURL(fileURLToPath(new URL(`../../../site/${arquivo}`, import.meta.url))).href);
+    const { precosAprovados } = (await site('scripts/comum.mjs')) as {
+      precosAprovados: (texto: string, agora: Date) => Map<string, { valor: number }>;
+    };
+    const { lerRespostaPrecos, aplicarPrecos, precoHtml } = (await site('src/scripts/preco.ts')) as {
+      lerRespostaPrecos: (corpo: unknown) => unknown[];
+      aplicarPrecos: (produtos: Array<{ sku: string; preco: number | null }>, precos: unknown[]) => number;
+      precoHtml: (p: { sku: string; preco: number | null }) => string;
+    };
+
+    assert.equal((await importar(s, cookie, csv('panetone;89,90;'))).status, 201); // validade em branco
+
+    // site com API (ADP_API_PRECOS): o navegador lê /api/precos e mostra o valor
+    const r = await s.pedir('/api/precos');
+    const produto = { sku: 'panetone', preco: null as number | null };
+    assert.equal(aplicarPrecos([produto], lerRespostaPrecos(await r.json())), 1);
+    assert.equal(precoHtml(produto), '<span class="agora">R$ 89,90</span>');
+
+    // build estático: gerar-dados.mjs lê o espelho e também mostra o preço (antes virava "consulte")
+    const tabela = precosAprovados(await readFile(destino, 'utf8'), s.relogio.agora());
+    assert.equal(tabela.get('panetone')?.valor, 89.9);
+    assert.equal(precoHtml({ sku: 'panetone', preco: tabela.get('panetone')!.valor }), '<span class="agora">R$ 89,90</span>');
+  });
+
   it('cada importação deixa o CSV igual a /api/precos', async (t) => {
     const { s, destino, cookie } = await subirComEspelho('igual');
     t.after(() => s.fechar());
