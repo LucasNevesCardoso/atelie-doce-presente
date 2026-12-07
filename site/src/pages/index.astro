@@ -160,7 +160,7 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
         <div class="cesta-topo">
           <p class="eyebrow">Para presentear junto</p>
           <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Monte sua')} /><span class="lin" set:html={palavras('cesta')} /></h2>
-          <p class="sec-legenda sobe">Escolha até {MAX_CESTA} presentes. Eu monto e embrulho junto, e você pede tudo numa mensagem.</p>
+          <p class="sec-legenda sobe">Escolha os presentes que couberem (até {MAX_CESTA}), no tamanho real de cada um. Eu monto e embrulho junto, e você pede tudo numa mensagem.</p>
         </div>
         <div class="cesta-palco">
           <div class="cesta-glow" aria-hidden="true"></div>
@@ -168,7 +168,7 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
             <img class="camada" src={cestaAtras.src} alt="" width={ARTE.w} height={ARTE.h} loading="lazy" decoding="async" style={camada} />
             <img class="camada frente" src={cestaNaFrente.src} alt="" width={ARTE.w} height={ARTE.h} loading="lazy" decoding="async" style={camada} />
           </div>
-          <p class="cesta-conta" aria-live="polite">0 de {MAX_CESTA}</p>
+          <p class="cesta-conta" aria-live="polite">0 presentes</p>
           <ul class="cesta-nomes" aria-label="Presentes na cesta"></ul>
           <p class="cesta-aviso" role="status"></p>
         </div>

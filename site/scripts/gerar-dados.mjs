@@ -73,7 +73,11 @@ if (errosPub.length) { for (const e of errosPub) console.error('ERRO:', e); proc
 avisos.push(...avisosPub);
 const registrada = (f) => registradas.has(f) || registradas.has(basename(f)) || TESTE;
 
+// Altura real da embalagem (cm), para a cesta em escala real.
+const MEDIDAS = join(SITE, 'dados', 'medidas-produtos.csv');
+const alturas = new Map(existsSync(MEDIDAS) ? csv(ler(MEDIDAS)).map((m) => [m.sku, Number(m.altura_cm)]) : []);
 const produtos = csv(ler(join(SITE, 'dados', temporada.catalogo))).map((r) => {
+  if (!(alturas.get(r.sku) > 0)) avisos.push(`sem medida em dados/medidas-produtos.csv (a cesta usa a altura padrão): ${r.sku}`);
   const preco = tabela.get(r.sku) ?? null;
   let foto = null;
   if (r.foto) {
@@ -93,6 +97,7 @@ const produtos = csv(ler(join(SITE, 'dados', temporada.catalogo))).map((r) => {
     foto,
     descricao: r.descricao_rotulo || '',
     preco: preco ? preco.valor : null,
+    alturaCm: alturas.get(r.sku) > 0 ? alturas.get(r.sku) : null,
   };
 });
 
