@@ -1,0 +1,31 @@
+{
+  "_leia": "Dados da loja que aparecem no site. Todo [A CONFIRMAR: ...] depende do Lucas ou da revendedora; o build de produção (ADP_INDEXAR=1) falha enquanto sobrar algum. Escreva só fato confirmado.",
+  "local": "[A CONFIRMAR: cidade/bairro]",
+  "revendedora": {
+    "nome": "[A CONFIRMAR: nome da revendedora]",
+    "desde": "[A CONFIRMAR: ano em que começou a revender]",
+    "foto": "[A CONFIRMAR: foto real da revendedora, com autorização]"
+  },
+  "horario_resposta": "[A CONFIRMAR: dias e horário em que responde no WhatsApp]",
+  "pagamento": "[A CONFIRMAR: formas de pagamento aceitas (Pix, cartão, dinheiro)]",
+  "entrega": {
+    "bairros": "[A CONFIRMAR: bairros atendidos]",
+    "dias": "[A CONFIRMAR: dias de entrega]",
+    "taxa": "[A CONFIRMAR: taxa de entrega]",
+    "prazo_minimo": "[A CONFIRMAR: prazo mínimo entre o pedido e a entrega]",
+    "retirada": "[A CONFIRMAR: local e horário de retirada]"
+  },
+  "perguntas": [
+    { "p": "Qual a validade dos produtos?", "r": "A data de validade está impressa na embalagem de cada produto. Se precisar de uma data mínima, pergunte no WhatsApp antes de pedir." },
+    { "p": "Onde vejo ingredientes e alergênicos?", "r": "No rótulo de cada produto. Consulte o rótulo antes de comprar." },
+    { "p": "Vocês atendem pedidos em quantidade?", "r": "[A CONFIRMAR: quantidade mínima, prazo e condições para pedidos em quantidade]" },
+    { "p": "Posso trocar ou desistir da compra?", "r": "[A CONFIRMAR: política de troca e de arrependimento; em compra a distância o cliente pode desistir em até 7 dias do recebimento (CDC, art. 49)]" },
+    { "p": "Vocês dão nota fiscal ou recibo?", "r": "[A CONFIRMAR: emite nota fiscal, recibo ou nenhum]" }
+  ],
+  "identificacao": {
+    "nome": "[A CONFIRMAR: nome ou razão social]",
+    "documento": "[A CONFIRMAR: CNPJ (MEI) ou CPF]",
+    "endereco": "[A CONFIRMAR: endereço físico ou eletrônico]"
+  },
+  "avaliacoes": []
+}

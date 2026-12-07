@@ -14,7 +14,7 @@ describe('escapar', () => {
 
 describe('letras / palavras', () => {
   it('mantém a estrutura de spans para texto normal', () => {
-    assert.equal(palavras('Monte sua'), '<span class="pal">Monte</span> <span class="pal">sua</span>');
+    assert.equal(palavras('Pedido com'), '<span class="pal">Pedido</span> <span class="pal">com</span>');
     assert.equal(letras('Oi'), '<span class="w"><span class="l">O</span><span class="l">i</span></span>');
   });
   it('não deixa passar tag nem atributo', () => {

@@ -70,7 +70,7 @@ export function mostrarPrecosNoCatalogo(porSku: ReadonlyMap<string, ComPreco>) {
     const alvo = card.querySelector<HTMLElement>('.preco');
     if (!p || p.preco === null || !alvo) return;
     alvo.classList.toggle('com-desconto', p.precoAnterior != null && p.precoAnterior > p.preco);
-    alvo.innerHTML = `${precoHtml(p)}<small>preço do ateliê</small>`;
+    alvo.innerHTML = `${precoHtml(p)}<small>preço da revendedora</small>`;
   });
   document.querySelectorAll<HTMLElement>('[data-sem-preco]').forEach((el) => { el.hidden = true; });
 }

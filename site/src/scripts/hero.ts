@@ -1,5 +1,5 @@
 // Hero "Destaques": arco de caixas 3D (coreografia adaptada da spec de motion)
-// + caixa viajante: a do centro desce para "Por dentro" e pousa no card do catálogo.
+// + caixa viajante: a do centro desce para a ficha do produto e pousa no card do catálogo.
 import { BH, frente, verso, dims, type Produto } from './arte';
 import { reduz, clamp, lerp, glide, entrada, bezier, tween, claro, easeInOut, type Tween } from './motion';
 import { palco, cardEstado } from './palco';

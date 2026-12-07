@@ -9,7 +9,8 @@ import { MAX_CESTA, ARTE, RECORTE, camadaNoRecorte } from '../scripts/cesta-arra
 import cestaFundo from '../assets/cesta/cesta-fundo.png';
 import cestaFrente from '../assets/cesta/cesta-frente.png';
 
-const { temporada, contato } = site;
+const { temporada, contato, loja } = site;
+const pendente = (v: string) => v.startsWith('[A CONFIRMAR');
 const atlas = site.atlas as Atlas | null;
 const produtos = site.produtos as Produto[];
 const destaques = produtos.filter((p) => p.destaque).sort((a, b) => a.destaque - b.destaque);
@@ -19,7 +20,7 @@ const linhas = [...new Set(produtos.map((p) => p.linha))].filter(Boolean);
 const temPreco = produtos.some((p) => p.preco);
 const fotosPendentes = produtos.some((p) => !p.foto);
 const reais = (v: number) => 'R$ ' + v.toFixed(2).replace('.', ',');
-const waFale = `https://wa.me/${contato.whatsapp}?text=${encodeURIComponent('Olá! Vim pelo site do Ateliê Doce Presente e queria tirar uma dúvida.')}`;
+const waFale = `https://wa.me/${contato.whatsapp}?text=${encodeURIComponent('Olá! Vim pelo site do Ateliê Doce Presente e quero fazer um pedido.')}`;
 const luzes = [[0.12, 0.2, 26, 0], [0.86, 0.17, 20, 1], [0.07, 0.62, 16, 2], [0.66, 0.13, 14, 3], [0.9, 0.6, 18, 4], [0.42, 0.24, 12, 5]];
 const dadosCliente = { produtos, contato: { whatsapp: contato.whatsapp }, atlas, enfeites: site.enfeites || [], apiPrecos: site.publicacao.apiPrecos };
 const foto = (p: Produto) => (p.foto && atlas ? estiloFoto(p.foto, atlas) : '');
@@ -29,12 +30,12 @@ const icWhats = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const icSacola = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>';
 const icMais = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>';
 const tamMini = (p: Produto) => { const f = p.foto!, k = Math.min(80 / f.w, 76 / f.h); return `width:${(f.w * k).toFixed(1)}px;height:${(f.h * k).toFixed(1)}px`; };
-const passosIn = ['Você escolhe', 'A embalagem', 'Monto e embrulho', 'O presente'];
+const passosIn = ['Produto', 'Rótulo', 'Como pedir', 'Peso e preço'];
 // camadas da cesta em WebP com alfa, no tamanho de exibição (.cesta-palco tem até 600 px no desktop: 2x)
 const [cestaAtras, cestaNaFrente] = await Promise.all([cestaFundo, cestaFrente].map((src) => getImage({ src, width: 1200, format: 'webp', quality: 80 })));
 const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join(';');
 ---
-<Base titulo={`Ateliê Doce Presente · ${temporada.nome}`} descricao="Presentes de chocolate escolhidos, montados e embrulhados por uma revendedora autorizada Cacau Show. Monte seu pedido e fale comigo no WhatsApp." cor={primeiro.cor} preload={atlas?.src}>
+<Base titulo={`Ateliê Doce Presente · ${temporada.nome}`} descricao={`Catálogo de ${temporada.nome} de uma revendedora autorizada Cacau Show. Escolha os produtos no site e envie o pedido pelo WhatsApp.`} cor={primeiro.cor} preload={atlas?.src}>
   <div id="intro" aria-hidden="true">
     <div class="selo-wrap">
       <div class="selo grande"><span>dp</span><i>✦</i></div>
@@ -51,21 +52,23 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
     </a>
     <nav class="links" aria-label="Seções">
       <span class="hl" aria-hidden="true"></span>
-      <a href="#destaques" data-link="destaques">Destaques</a>
-      <a href="#por-dentro" data-link="por-dentro">Por dentro</a>
       <a href="#catalogo" data-link="catalogo">Catálogo</a>
-      <a href="#cesta" data-link="cesta">Monte sua cesta</a>
+      <a href="#como" data-link="como">Como pedir</a>
+      <a href="#entrega" data-link="entrega">Entrega</a>
+      <a href="#perguntas" data-link="perguntas">Perguntas</a>
+      <a href="#sobre" data-link="sobre">Sobre</a>
+      <a href="#contato" data-link="contato">Contato</a>
     </nav>
     <div class="nav-dir">
       <button id="cesta-chip" type="button" data-abrir-pedido data-alvo-voo aria-haspopup="dialog" aria-controls="pedido" aria-label={rotuloPedido(0)}><Fragment set:html={icSacola} /><span class="badge" data-badge>0</span></button>
-      <a class="pilula" href={waFale} target="_blank" rel="noopener" aria-label="Fale conosco no WhatsApp"><Fragment set:html={icWhats} /><span class="t">Fale conosco</span></a>
+      <a class="pilula" href={waFale} target="_blank" rel="noopener" aria-label="Pedir pelo WhatsApp"><Fragment set:html={icWhats} /><span class="t">WhatsApp</span></a>
     </div>
   </header>
 
   <nav id="barra" aria-label="Atalhos">
-    <a href="#destaques" data-link="destaques">Destaques</a>
     <a href="#catalogo" data-link="catalogo">Catálogo</a>
-    <a href="#cesta" data-link="cesta">Cesta</a>
+    <a href="#como" data-link="como">Como pedir</a>
+    <a href="#contato" data-link="contato">Contato</a>
     <button class="ver-pedido" type="button" data-abrir-pedido data-alvo-voo aria-haspopup="dialog" aria-controls="pedido" aria-label={rotuloPedido(0)}><Fragment set:html={icSacola} /><span class="t">Pedido</span> <span class="badge" data-badge>0</span></button>
   </nav>
 
@@ -80,21 +83,27 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
       {temporada.prevista && <span class="prevista">{fotosPendentes ? 'Prévia · fotos pendentes' : 'Prévia'}</span>}
       <div id="contador" aria-hidden="true">01<small>/{String(destaques.length).padStart(2, '0')}</small></div>
       <button id="auto" type="button" aria-pressed="true" aria-label="Auto: troca automática dos destaques"><span class="anel" aria-hidden="true"></span>Auto</button>
+      <p class="hero-quem topo">Revendedora autorizada Cacau Show em {loja.local}</p>
       <div class="hero-txt">
         <p class="eyebrow">{temporada.eyebrow}</p>
         <h1 id="titulo" class="disp" aria-live="polite" aria-label={primeiro.curto}><span class="camada" set:html={letras(primeiro.curto)} /></h1>
         <p class="hero-info">{primeiro.peso ? `${primeiro.peso} · ` : ''}{primeiro.preco ? reais(primeiro.preco) : 'preço: consulte'}</p>
         <div class="hero-acoes">
-          <button id="quero" class="pilula" type="button" data-sku={primeiro.sku}><Fragment set:html={icMais} />Quero este</button>
+          <button id="quero" class="pilula" type="button" data-sku={primeiro.sku}><Fragment set:html={icMais} />Adicionar ao pedido</button>
           <button id="proximo" type="button" aria-label="Próximo destaque">
             <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5" /></svg>
           </button>
+        </div>
+        <p class="hero-quem">Revendedora autorizada Cacau Show em {loja.local}</p>
+        <div class="hero-links">
+          <a class="pilula" href="#catalogo">Ver catálogo</a>
+          <a class="pilula contorno" href={waFale} target="_blank" rel="noopener"><Fragment set:html={icWhats} />Pedir pelo WhatsApp</a>
         </div>
       </div>
       <span class="desce" aria-hidden="true">role ↓</span>
     </section>
 
-    <section id="por-dentro" aria-label="Por dentro do presente" style={`--c:${primeiro.cor}`}>
+    <section id="por-dentro" aria-label="Ficha do produto" style={`--c:${primeiro.cor}`}>
       <div class="pin-back" aria-hidden="true">
         <div class="in-glow"></div>
         <div class="in-num">01</div>
@@ -103,10 +112,10 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
       </div>
       <div class="pin-front">
         <div class="in-topo">
-          <p class="eyebrow">Por dentro do presente</p>
-          <h2 class="in-tit disp" aria-live="polite">Você escolhe</h2>
-          <p class="in-txt">Pelo site ou pelo WhatsApp. Se ficar em dúvida, eu ajudo.</p>
-          <button id="in-quero" class="pilula" type="button" tabindex="-1"><Fragment set:html={icMais} />Quero este</button>
+          <p class="eyebrow">Ficha do produto</p>
+          <h2 class="in-tit disp" aria-live="polite">{primeiro.curto}</h2>
+          <p class="in-txt">Linha {primeiro.linha}. Role para ver a embalagem, o rótulo e o preço.</p>
+          <button id="in-quero" class="pilula" type="button" tabindex="-1"><Fragment set:html={icMais} />Adicionar ao pedido</button>
         </div>
         <div id="inBar" aria-hidden="true"></div>
         <ol class="in-passos">
@@ -120,7 +129,7 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
       <div class="cat-in">
         <div class="cat-topo">
           <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Catálogo')} /><span class="lin" set:html={palavras(`de ${temporada.nome.split(' ')[0]}`)} /></h2>
-          <p class="sec-legenda sobe">{temporada.prazo_texto}.{!temPreco && <span data-sem-preco> Os preços eu passo no WhatsApp.</span>}</p>
+          <p class="sec-legenda sobe">{temporada.prazo_texto}.{!temPreco && <span data-sem-preco> Preço e disponibilidade: consulte no WhatsApp.</span>}</p>
         </div>
         <div class="filtros" role="toolbar" aria-label="Filtrar o catálogo">
           <button class="chip" type="button" data-filtro="todos:" aria-pressed="true">Todos</button>
@@ -141,8 +150,8 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
                 <h3>{nomeSemPeso(p)}</h3>
                 <span class="peso">{p.peso || 'peso a confirmar'}</span>
                 <div class="rodape">
-                  <span class="preco">{p.preco ? reais(p.preco) : 'consulte'}<small>{p.preco ? 'preço do ateliê' : 'preço no WhatsApp'}</small></span>
-                  <button class="mais" type="button" data-sku={p.sku} aria-label={`Pôr ${p.nome} no pedido`}>
+                  <span class="preco">{p.preco ? reais(p.preco) : 'consulte'}<small>{p.preco ? 'preço da revendedora' : 'preço no WhatsApp'}</small></span>
+                  <button class="mais" type="button" data-sku={p.sku} aria-label={`Adicionar ${p.nome} ao pedido`}>
                     <Fragment set:html={icMais} />
                     <span class="qt">0</span>
                   </button>
@@ -155,12 +164,11 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
       </div>
     </section>
 
-    <section id="cesta" aria-label="Monte sua cesta">
+    <section id="cesta" aria-label="Pedido com vários itens">
       <div class="cesta-in">
         <div class="cesta-topo">
-          <p class="eyebrow">Para presentear junto</p>
-          <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Monte sua')} /><span class="lin" set:html={palavras('cesta')} /></h2>
-          <p class="sec-legenda sobe">Escolha os presentes que couberem (até {MAX_CESTA}), no tamanho real de cada um. Eu monto e embrulho junto, e você pede tudo numa mensagem.</p>
+          <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Pedido com')} /><span class="lin" set:html={palavras('vários itens')} /></h2>
+          <p class="sec-legenda sobe">Escolha até {MAX_CESTA} produtos e compare o tamanho real de cada um. A cesta da imagem serve só para comparar tamanhos. Depois envie a lista numa só mensagem pelo WhatsApp.</p>
         </div>
         <div class="cesta-palco">
           <div class="cesta-glow" aria-hidden="true"></div>
@@ -168,11 +176,11 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
             <img class="camada" src={cestaAtras.src} alt="" width={ARTE.w} height={ARTE.h} loading="lazy" decoding="async" style={camada} />
             <img class="camada frente" src={cestaNaFrente.src} alt="" width={ARTE.w} height={ARTE.h} loading="lazy" decoding="async" style={camada} />
           </div>
-          <p class="cesta-conta" aria-live="polite">0 presentes</p>
-          <ul class="cesta-nomes" aria-label="Presentes na cesta"></ul>
+          <p class="cesta-conta" aria-live="polite">0 itens</p>
+          <ul class="cesta-nomes" aria-label="Itens escolhidos"></ul>
           <p class="cesta-aviso" role="status"></p>
         </div>
-        <div class="minis" role="group" aria-label="Escolha os presentes da cesta">
+        <div class="minis" role="group" aria-label="Escolha os itens">
           {produtos.map((p) => (
             <button class="mini" type="button" data-sku={p.sku} aria-pressed="false" style={`--c:${p.cor}`}>
               <span class="mini-caixa">{p.foto && atlas
@@ -183,24 +191,78 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
           ))}
         </div>
         <div class="cesta-acoes">
-          <a id="cesta-wa" class="pilula" href="#" target="_blank" rel="noopener" aria-disabled="true"><Fragment set:html={icWhats} />Pedir esta cesta pelo WhatsApp</a>
-          <button id="cesta-add" class="pilula contorno" type="button"><Fragment set:html={icSacola} />Pôr no pedido</button>
+          <a id="cesta-wa" class="pilula" href="#" target="_blank" rel="noopener" aria-disabled="true"><Fragment set:html={icWhats} />Pedir estes itens pelo WhatsApp</a>
+          <button id="cesta-add" class="pilula contorno" type="button"><Fragment set:html={icSacola} />Adicionar ao pedido</button>
         </div>
         <p class="nota-cesta">Preço e disponibilidade: consulte no WhatsApp.</p>
       </div>
     </section>
 
-    <section id="como">
+    <section id="como" class="info">
       <div class="como-in">
         <div>
           <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Como')} /><span class="lin" set:html={palavras('pedir')} /></h2>
-          <p class="sec-legenda sobe">{temporada.chamada} Sem cadastro e sem pagar no site: o pedido vai para o meu WhatsApp.</p>
+          <p class="sec-legenda sobe">{temporada.chamada} Sem cadastro e sem pagamento no site.</p>
         </div>
         <ol class="passos">
-          <li class="sobe" style="--dl:0ms"><b>01</b><div><strong>Escolha</strong><span>Toque no + dos presentes ou monte uma cesta.</span></div></li>
-          <li class="sobe" style="--dl:80ms"><b>02</b><div><strong>Mande a lista</strong><span>“Pedir pelo WhatsApp” já leva os itens escritos.</span></div></li>
-          <li class="sobe" style="--dl:160ms"><b>03</b><div><strong>Eu confirmo</strong><span>Preço, prazo e entrega, tudo pela conversa.</span></div></li>
+          <li class="sobe" style="--dl:0ms"><b>01</b><div><strong>Escolha os produtos</strong><span>Toque em + no catálogo para adicionar ao pedido.</span></div></li>
+          <li class="sobe" style="--dl:80ms"><b>02</b><div><strong>Envie a lista pelo WhatsApp</strong><span>O botão “Pedir pelo WhatsApp” abre a mensagem com os itens já escritos. É só enviar.</span></div></li>
+          <li class="sobe" style="--dl:160ms"><b>03</b><div><strong>Combinamos preço, pagamento e entrega</strong><span>A resposta vem pela mesma conversa. Horário de resposta: {loja.horario_resposta}.</span></div></li>
         </ol>
+      </div>
+      <dl class="fatos sobe">
+        <div><dt>Pagamento</dt><dd>{loja.pagamento}</dd></div>
+        <div><dt>Prazo para pedir</dt><dd>{temporada.prazo_texto}</dd></div>
+      </dl>
+    </section>
+
+    <section id="entrega" class="info">
+      <div class="info-in">
+        <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Entrega e')} /><span class="lin" set:html={palavras('retirada')} /></h2>
+        <dl class="fatos sobe">
+          <div><dt>Bairros atendidos</dt><dd>{loja.entrega.bairros}</dd></div>
+          <div><dt>Dias de entrega</dt><dd>{loja.entrega.dias}</dd></div>
+          <div><dt>Taxa</dt><dd>{loja.entrega.taxa}</dd></div>
+          <div><dt>Prazo mínimo</dt><dd>{loja.entrega.prazo_minimo}</dd></div>
+          <div><dt>Retirada</dt><dd>{loja.entrega.retirada}</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="perguntas" class="info">
+      <div class="info-in">
+        <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Perguntas')} /><span class="lin" set:html={palavras('frequentes')} /></h2>
+        <div class="faq">
+          {loja.perguntas.map((q) => <details class="sobe"><summary>{q.p}</summary><p>{q.r}</p></details>)}
+        </div>
+      </div>
+    </section>
+
+    <section id="sobre" class="info">
+      <div class="info-in sobre-in">
+        <figure class="sobre-foto">{pendente(loja.revendedora.foto) ? <figcaption>{loja.revendedora.foto}</figcaption> : <img src={loja.revendedora.foto} alt={`Foto de ${loja.revendedora.nome}`} loading="lazy" />}</figure>
+        <div>
+          <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Sobre')} /></h2>
+          <p class="sobre-txt sobe">Sou {loja.revendedora.nome}, revendedora autorizada Cacau Show em {loja.local} desde {loja.revendedora.desde}.</p>
+          <h3 class="sub">Avaliações de clientes</h3>
+          {loja.avaliacoes.length
+            ? <ul class="avaliacoes">{loja.avaliacoes.map((a: { texto: string; nome: string }) => <li><blockquote>{a.texto}</blockquote><cite>{a.nome}</cite></li>)}</ul>
+            : <p class="sobre-txt">Ainda não há avaliações publicadas.</p>}
+        </div>
+      </div>
+    </section>
+
+    <section id="contato" class="info">
+      <div class="info-in">
+        <h2 class="sec-titulo disp rv"><span class="lin" set:html={palavras('Contato')} /></h2>
+        <a class="pilula" href={waFale} target="_blank" rel="noopener"><Fragment set:html={icWhats} />Pedir pelo WhatsApp</a>
+        {contato.instagram && <p class="sobre-txt">Instagram: @{contato.instagram}</p>}
+        <h3 class="sub">Quem vende</h3>
+        <dl class="fatos">
+          <div><dt>Nome</dt><dd>{loja.identificacao.nome}</dd></div>
+          <div><dt>CNPJ ou CPF</dt><dd>{loja.identificacao.documento}</dd></div>
+          <div><dt>Endereço</dt><dd>{loja.identificacao.endereco}</dd></div>
+        </dl>
       </div>
     </section>
   </main>
@@ -209,9 +271,8 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
     <div class="faixa" aria-hidden="true"></div>
     <div class="rod-in">
       <div>
-        <div class="rod-marca"><span class="selo"><span>dp</span><i>✦</i></span><div><b>Ateliê Doce Presente</b><span>presentes de chocolate montados à mão</span></div></div>
+        <div class="rod-marca"><span class="selo"><span>dp</span><i>✦</i></span><div><b>Ateliê Doce Presente</b><span>revendedora autorizada Cacau Show em {loja.local}</span></div></div>
         <div class="autorizada">revendedora autorizada <img src="/assets/marca/logo-cacau-show-claro.svg" alt="Cacau Show" width="138" height="23" loading="lazy" /></div>
-        <a class="pilula rod-cta" href={waFale} target="_blank" rel="noopener"><Fragment set:html={icWhats} />Fale conosco no WhatsApp</a>
       </div>
       <ul class="rod-notas">
         <li>Preço, disponibilidade e prazo: consulte no WhatsApp.</li>
@@ -227,7 +288,7 @@ const camada = Object.entries(camadaNoRecorte).map(([k, v]) => `${k}:${v}`).join
     <div class="fundo"></div>
     <div class="folha">
       <div class="ped-topo"><h2 id="ped-tit" class="disp">Seu pedido</h2><button class="fechar" type="button" aria-label="Fechar o pedido"><svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg></button></div>
-      <p class="vazio-ped">Ainda vazio. Toque no + de um presente.</p>
+      <p class="vazio-ped">Pedido vazio. Toque em + num produto do catálogo.</p>
       <ul class="itens"></ul>
       <div class="ped-rodape">
         <fieldset class="entrega">

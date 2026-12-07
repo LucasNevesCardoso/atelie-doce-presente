@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Enfeites da "tempestade": texturas registradas (desenho próprio do Criador, nunca produto).
 export const TEXTURAS = ['amendoa-de-cacau-a', 'amendoa-de-cacau-b', 'avela', 'raspas-de-chocolate', 'estrela-dourada-a', 'estrela-dourada-b'];
-// Camadas da cesta de "Monte sua cesta" (arte do Criador, 1600x1200, alinhadas): os presentes ficam entre as duas.
+// Camadas da cesta de "Pedido com vários itens" (arte do Criador, 1600x1200, alinhadas): os presentes ficam entre as duas.
 export const CESTA = ['cesta-fundo', 'cesta-frente'];
 /** Arquivos de arte (fora do catálogo) que o site usa, relativos a conteudo/fotos/oficiais/ e a src/assets/. */
 export const arquivosDeArte = () => [...TEXTURAS.map((n) => `texturas/${n}.png`), ...CESTA.map((n) => `cesta/${n}.png`)];
@@ -119,3 +119,47 @@ export function arquivosRegistrados(texto) {
   }
   return s;
 }
+
+// ---------- texto claro (issue #26, guia-texto-claro.md) ----------
+// Expressões que não podem aparecer no site: marca (oficial/grátis/sorteio) e frases de efeito.
+export const TEXTO_PROIBIDO = [
+  [/\boficia(l|is)\b/i, '"oficial"'],
+  [/loja\s+oficial/i, '"loja oficial"'],
+  [/@cacaushow|cacaushow\.(com|net|br)/i, 'domínio/@ com "cacaushow"'],
+  [/\bgr[aá]tis\b/i, '"grátis"'],
+  [/\bsorteio\b/i, '"sorteio"'],
+  [/bit\.ly|tinyurl|encurtador/i, 'link encurtado'],
+  [/mont(o|amos|a)\s+e\s+embrulh(o|amos|a)/i, '"monto e embrulho"'],
+  [/montad[oa]s?\s+[àa]\s+m[ãa]o/i, '"montados à mão"'],
+  [/do\s+pedido\s+[àa]\s+entrega/i, '"do pedido à entrega"'],
+  [/por\s+dentro\s+do\s+presente/i, '"por dentro do presente"'],
+  [/que\s+vira\s+presente/i, '"que vira presente"'],
+  [/feito\s+com\s+carinho/i, '"feito com carinho"'],
+  [/momentos?\s+especia(l|is)/i, '"momentos especiais"'],
+  [/\bmagia\b/i, '"magia"'],
+  [/irresist[ií]ve(l|is)/i, '"irresistível"'],
+  [/encantador(a|as|es)?\b/i, '"encantador"'],
+  [/delicios[oa]s?\b/i, '"delicioso"'],
+  [/escolha\s+perfeita/i, '"escolha perfeita"'],
+  [/combina[çc][ãa]o\s+perfeita/i, '"combinação perfeita"'],
+  [/agrada\s+a\s+todos/i, '"agrada a todos"'],
+];
+export function textoProibido(t) {
+  t = t.replace(/&nbsp;|&#160;| /g, ' '); // espaço inquebrável não escapa da trava
+  const achados = [];
+  for (const [re, nome] of TEXTO_PROIBIDO) {
+    const m = t.match(re);
+    if (m) achados.push({ nome, trecho: t.slice(Math.max(0, m.index - 40), m.index + 40) });
+  }
+  return achados;
+}
+
+// Dados a confirmar: "[A CONFIRMAR: ...]". Devolve o caminho de cada um (ex.: entrega.taxa).
+export const MARCA_PENDENTE = '[A CONFIRMAR';
+export function pendencias(v, caminho = '') {
+  if (typeof v === 'string') return v.includes(MARCA_PENDENTE) ? [caminho] : [];
+  if (Array.isArray(v)) return v.flatMap((x, i) => pendencias(x, `${caminho}[${i}]`));
+  if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => pendencias(x, caminho ? `${caminho}.${k}` : k));
+  return [];
+}
+
