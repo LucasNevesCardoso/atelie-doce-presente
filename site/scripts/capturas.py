@@ -1,4 +1,4 @@
-"""Capturas da prévia (390x844 e 1440x900 completas; outros tamanhos, hero + "por dentro") + checagens básicas.
+"""Capturas da prévia (390x844 e 1440x900 completas; outros tamanhos, hero + a ficha do produto) + checagens básicas.
 Uso: python scripts/capturas.py [URL] [pasta-saida]
 Sem URL, serve site/dist numa porta local."""
 import sys, os, json, threading, functools, http.server, socketserver
@@ -22,7 +22,7 @@ if not url:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{srv.server_address[1]}/'
 
-# posição dentro de "por dentro" (0..1 do trecho fixado)
+# posição dentro da ficha do produto (0..1 do trecho fixado)
 ROLA_PD = '''(p) => { const s = document.getElementById('por-dentro'); const y = scrollY + s.getBoundingClientRect().top + p * (s.offsetHeight - innerHeight); scrollTo(0, y); }'''
 ROLA_ID = '''([id, f]) => { const s = document.getElementById(id); scrollTo(0, scrollY + s.getBoundingClientRect().top - f * innerHeight); }'''
 

@@ -356,7 +356,7 @@ html.pale .hero-info strong.agora.destaque { color: var(--vinho); }
 @media (max-width: 819px) and (max-height: 700px) { .hero-txt .eyebrow { display: none; } .hero-txt { bottom: calc(84px + var(--safe-b)); } }
 @media (max-width: 359px) { .prevista { display: none; } }
 
-/* ---------- por dentro do presente (prévia 2) ---------- */
+/* ---------- ficha do produto ---------- */
 #por-dentro { position: relative; height: 430svh; background: #1f0f09; color: var(--creme2); --c: var(--marrom); }
 #por-dentro .pin-back { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 .in-glow { position: absolute; inset: 0; background: radial-gradient(58% 46% at 50% 47%, color-mix(in srgb, var(--c) 80%, transparent), transparent 72%),
@@ -394,7 +394,7 @@ html[data-render="dom"] .cx3d { display: block; }
 .in-passos button[aria-current="true"] b { background: var(--oliva); color: var(--verde); box-shadow: none; }
 .in-passos button[aria-current="true"] span { display: inline; }
 
-/* ---------- monte sua cesta ---------- */
+/* ---------- pedido com vários itens (imagem da cesta) ---------- */
 #cesta { position: relative; z-index: 3; background: var(--marrom2); color: var(--creme2); padding: 80px 18px 64px; overflow: hidden; --g: var(--vinho); }
 #cesta .eyebrow { color: var(--ouro); margin: 0 0 12px; }
 #cesta .sec-titulo { color: var(--titulo); }

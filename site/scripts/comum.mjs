@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Enfeites da "tempestade": texturas registradas (desenho próprio do Criador, nunca produto).
 export const TEXTURAS = ['amendoa-de-cacau-a', 'amendoa-de-cacau-b', 'avela', 'raspas-de-chocolate', 'estrela-dourada-a', 'estrela-dourada-b'];
-// Camadas da cesta de "Monte sua cesta" (arte do Criador, 1600x1200, alinhadas): os presentes ficam entre as duas.
+// Camadas da cesta de "Pedido com vários itens" (arte do Criador, 1600x1200, alinhadas): os presentes ficam entre as duas.
 export const CESTA = ['cesta-fundo', 'cesta-frente'];
 /** Arquivos de arte (fora do catálogo) que o site usa, relativos a conteudo/fotos/oficiais/ e a src/assets/. */
 export const arquivosDeArte = () => [...TEXTURAS.map((n) => `texturas/${n}.png`), ...CESTA.map((n) => `cesta/${n}.png`)];
@@ -137,6 +137,12 @@ export const TEXTO_PROIBIDO = [
   [/feito\s+com\s+carinho/i, '"feito com carinho"'],
   [/momentos?\s+especia(l|is)/i, '"momentos especiais"'],
   [/\bmagia\b/i, '"magia"'],
+  [/irresist[ií]ve(l|is)/i, '"irresistível"'],
+  [/encantador(a|as|es)?\b/i, '"encantador"'],
+  [/delicios[oa]s?\b/i, '"delicioso"'],
+  [/escolha\s+perfeita/i, '"escolha perfeita"'],
+  [/combina[çc][ãa]o\s+perfeita/i, '"combinação perfeita"'],
+  [/agrada\s+a\s+todos/i, '"agrada a todos"'],
 ];
 export function textoProibido(t) {
   t = t.replace(/&nbsp;|&#160;| /g, ' '); // espaço inquebrável não escapa da trava
@@ -157,13 +163,3 @@ export function pendencias(v, caminho = '') {
   return [];
 }
 
-// Decisão D1 (#26): a descrição copiada da embalagem da marca (campo "descricao" do produto) é exceção à trava.
-// Só o texto exato de cada descrição sai da checagem (cru, em JSON e em HTML); o mesmo termo em texto próprio reprova.
-const htmlEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-export function semDescricoesDaMarca(t, descricoes) {
-  for (const d of descricoes.filter(Boolean)) {
-    const json = JSON.stringify(d).slice(1, -1);
-    for (const v of new Set([d, json, json.replace(/</g, '\u003c'), htmlEsc(d)])) t = t.split(v).join(' ');
-  }
-  return t;
-}

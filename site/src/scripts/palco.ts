@@ -1,4 +1,4 @@
-// Estado compartilhado entre "Por dentro" (gira a caixa) e o hero (desenha a caixa viajante).
+// Estado compartilhado entre a ficha do produto (gira a caixa) e o hero (desenha a caixa viajante).
 export const palco = {
   ry: 0, // giro em Y (graus), acumulado
   rz: 0, // inclinação durante o flip

@@ -1,4 +1,4 @@
-// "Monte sua cesta": até MAX_CESTA presentes dentro da cesta, em escala real (o que couber), escolha pela miniatura, pedido pelo WhatsApp ou para a lista do pedido.
+// "Pedido com vários itens": até MAX_CESTA itens dentro da cesta, em escala real (o que couber), escolha pela miniatura, pedido pelo WhatsApp ou para a lista do pedido.
 import { gsap } from 'gsap';
 import { reduz, aoVer } from './motion';
 import { dims, nomeComPeso, type Produto } from './arte';

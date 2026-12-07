@@ -3,11 +3,10 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { textoProibido, MARCA_PENDENTE, semDescricoesDaMarca } from './comum.mjs';
+import { textoProibido, MARCA_PENDENTE } from './comum.mjs';
 
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const PRODUCAO = process.env.ADP_INDEXAR === '1';
-const DESCRICOES = JSON.parse(readFileSync(join(DIST, '..', 'src', 'data', 'site.json'), 'utf8')).produtos.map((p) => p.descricao);
 let erros = 0, arquivos = 0, total = 0;
 function andar(d) {
   for (const n of readdirSync(d)) {
@@ -18,7 +17,7 @@ function andar(d) {
     if (!['.html', '.js', '.css', '.json'].includes(extname(n))) continue;
     // só o texto visível/strings, não nomes de arquivo de logo
     const t = readFileSync(p, 'utf8').replace(/logo-cacau-show[\w-]*\.svg/g, '');
-    for (const { nome, trecho } of textoProibido(semDescricoesDaMarca(t, DESCRICOES))) { console.error(`ERRO ${n}: ${nome} → "${trecho}"`); erros++; }
+    for (const { nome, trecho } of textoProibido(t)) { console.error(`ERRO ${n}: ${nome} → "${trecho}"`); erros++; }
     if (PRODUCAO && t.includes(MARCA_PENDENTE)) { console.error(`ERRO ${n}: sobrou "[A CONFIRMAR: ...]" no build de produção`); erros++; }
   }
 }

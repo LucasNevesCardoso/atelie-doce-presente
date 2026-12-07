@@ -90,7 +90,7 @@ document.querySelectorAll<HTMLAnchorElement>('a[href^="#"][data-link]').forEach(
   if (lenis) lenis.scrollTo(alvo, { offset: 0 }); else alvo.scrollIntoView({ behavior: reduz ? 'auto' : 'smooth' });
 }));
 
-// ---------- por dentro + cesta ----------
+// ---------- ficha do produto + pedido com vários itens ----------
 const quero = document.getElementById('quero') as HTMLButtonElement;
 let atual = destaques[0];
 const porDentro = iniciarPorDentro({

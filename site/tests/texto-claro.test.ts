@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 // @ts-expect-error módulo .mjs sem tipos
-import { textoProibido, pendencias, semDescricoesDaMarca } from '../scripts/comum.mjs';
+import { textoProibido, pendencias } from '../scripts/comum.mjs';
 
 const nomes = (t: string) => textoProibido(t).map((a: { nome: string }) => a.nome);
 
@@ -33,14 +33,13 @@ describe('pendencias', () => {
   });
 });
 
-describe('exceção D1: só a descrição copiada da marca', () => {
-  const desc = 'A escolha perfeita para um momento especial.';
-  it('a descrição da marca (crua, em JSON ou em HTML) não reprova', () => {
-    const t = `<p>${desc}</p><script>{"descricao":${JSON.stringify(desc)}}</script>`;
-    assert.deepEqual(nomes(semDescricoesDaMarca(t, [desc])), []);
+describe('D1 revista: a trava vale também para a descrição da marca', () => {
+  it('pega os adjetivos de propaganda das descrições', () => {
+    for (const f of ['uma seleção irresistível de sabores', 'uma opção encantadora', 'deliciosos bombons', 'um delicioso recheio',
+      'é a escolha perfeita', 'a combinação perfeita', 'para um momento especial', 'que agrada a todos os paladares']) assert.ok(nomes(f).length, f);
   });
-  it('o mesmo termo em texto próprio reprova', () => {
-    const t = `<p>${desc}</p><h2>Presentes para um momento especial</h2>`;
-    assert.deepEqual(nomes(semDescricoesDaMarca(t, [desc])), ['"momentos especiais"']);
+  it('nenhuma descrição do catálogo da temporada tem expressão proibida', () => {
+    const csv = readFileSync(new URL('../dados/catalogo-natal-2026.csv', import.meta.url), 'utf8');
+    assert.deepEqual(textoProibido(csv), []);
   });
 });
