@@ -33,30 +33,53 @@ export function lerCsv(texto) {
   return resto.map((l) => Object.fromEntries(cab.map((k, i) => [k.trim(), (l[i] ?? '').trim()])));
 }
 
-// Fim do dia (hora local) de "2026-12-31" ou "31/12/2026"; texto que não é data → null.
+// Fim do dia (hora local) de "2026-12-31" ou "31/12/2026". Data que não existe no calendário (2027-02-31) ou
+// texto em outro formato → null: a data é recriada e o dia, o mês e o ano têm de bater.
 function fimDoDia(s) {
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59);
-  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (m) return new Date(+m[3], +m[2] - 1, +m[1], 23, 59, 59);
-  return null;
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const [ano, mes, dia] = iso ? [+iso[1], +iso[2], +iso[3]] : br ? [+br[3], +br[2], +br[1]] : [];
+  if (!ano) return null;
+  const d = new Date(ano, mes - 1, dia, 23, 59, 59);
+  return d.getFullYear() === ano && d.getMonth() === mes - 1 && d.getDate() === dia ? d : null;
+}
+
+// Preço em reais: "89.90", "89,9", "100", "1.299,90" ou "1.299" (ponto de milhar). Até 2 casas, sem sinal,
+// moeda, expoente ou outro caractere. Fora disso → NaN.
+const PRECO_COM_MILHAR = /^\d{1,3}(\.\d{3})*(,\d{1,2})?$/;
+const PRECO_SIMPLES = /^\d+([.,]\d{1,2})?$/;
+function lerPreco(s) {
+  if (PRECO_COM_MILHAR.test(s)) return Number(s.replaceAll('.', '').replace(',', '.'));
+  if (PRECO_SIMPLES.test(s)) return Number(s.replace(',', '.'));
+  return NaN;
 }
 
 /**
  * Preços de ../dados/precos-aprovados.csv (o espelho que o backend grava a cada importação) → Map sku → { valor, valido_ate }.
- * Vale a linha com sku, preco_venda > 0 e aprovado_por. valido_ate em branco = vale até a próxima importação,
- * como na API; data passada ou ilegível = fica de fora ("consulte").
+ * Vale a linha com sku, preco_venda válido e > 0 e aprovado_por. valido_ate em branco = vale até a próxima importação,
+ * como na API; data passada = fica de fora ("consulte"). Preço ou data malformados (CSV editado à mão) também ficam
+ * de fora, com uma mensagem em `avisos` para o build mostrar.
  */
-export function precosAprovados(texto, agora = new Date()) {
+export function precosAprovados(texto, agora = new Date(), avisos = []) {
   const tabela = new Map();
-  for (const r of lerCsv(texto)) {
-    const valor = Number(String(r.preco_venda || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+  lerCsv(texto).forEach((r, i) => {
+    const onde = `precos-aprovados.csv linha ${i + 2} (${r.sku || 'sem sku'})`;
+    const precoTexto = r.preco_venda || '';
     const validoAte = r.valido_ate || '';
+    if (!r.sku || !precoTexto || !r.aprovado_por) return;
+    const valor = lerPreco(precoTexto);
+    if (!(valor > 0)) {
+      avisos.push(`${onde}: preco_venda inválido "${precoTexto}" (use 89.90 ou 89,90): fica "consulte"`);
+      return;
+    }
     const ate = validoAte ? fimDoDia(validoAte) : null;
-    if (!r.sku || !(valor > 0) || !r.aprovado_por) continue;
-    if (validoAte && (!ate || ate < agora)) continue;
+    if (validoAte && !ate) {
+      avisos.push(`${onde}: valido_ate inválido "${validoAte}" (use 2026-12-31 ou 31/12/2026): fica "consulte"`);
+      return;
+    }
+    if (ate && ate < agora) return;
     tabela.set(r.sku, { valor, valido_ate: validoAte });
-  }
+  });
   return tabela;
 }
 
