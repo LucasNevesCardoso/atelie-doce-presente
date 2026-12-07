@@ -1,4 +1,4 @@
-// Destaques no celular: o produto ativo fica inteiro, no centro e na frente; nenhuma caixa cobre outra, nem durante a troca.
+// Destaques (celular e telas largas): o produto ativo fica inteiro, no centro e na frente; nenhuma caixa cobre outra, nem durante a troca.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { layoutArco, type Colocada, type Quadro } from '../src/scripts/arco.ts';
@@ -80,12 +80,29 @@ describe('arco no celular baixo: a caixa ativa fica entre o contador/Auto e o t�
   });
 });
 
-describe('arco no desktop', () => {
-  it('continua com o mesmo desenho (ativo no centro, na frente)', () => {
-    const lista = layoutArco(0, TEMPORADA, { vw: 1440, vh: 900, H: 900, top: 0, now: 0, parado: true });
-    const ativo = lista[lista.length - 1];
-    assert.equal(ativo.j, 0);
-    assert.equal(ativo.e.x, 720);
-    assert.equal(lista.find((c) => c.j === 1)!.e.x, 720 + 245);
+// telas largas (#14): largura × altura da janela; a seção do hero ocupa a janela inteira
+const LARGAS: [number, number][] = [[768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]];
+for (const [nome, l] of [['temporada', TEMPORADA], ['todas largas', TODAS_LARGAS], ['mistura', MISTURA]] as const) {
+  describe(`arco em tela larga (${nome})`, () => {
+    for (const [vw, H] of LARGAS) {
+      const q = (pos: number, parado = false): Quadro => ({ vw, vh: H, H, top: 0, now: pos * 777, parado });
+      it(`${vw}×${H}: em cada slide o ativo fica inteiro, no centro e na frente, sem vizinho encostado`, () => {
+        for (let p = 0; p < l.length; p++) {
+          const lista = layoutArco(p, l, q(p));
+          const ativo = lista[lista.length - 1];
+          assert.equal(ativo.j, p, 'o ativo é desenhado por último (na frente)');
+          const a = caixa(ativo, l);
+          assert.ok(a.esq >= 0 && a.dir <= vw && a.topo >= 0 && a.base <= H, `slide ${p + 1}: ativo cortado`);
+          assert.ok(Math.abs(ativo.e.x - vw / 2) < 0.5, 'ativo no centro');
+          for (const { a: x, b, px } of folgas(naTela(lista, l, vw)))
+            assert.ok(px >= FOLGA, `slide ${p + 1}: caixas ${x.c.prod + 1} e ${b.c.prod + 1} a ${px.toFixed(1)} px (mínimo ${FOLGA})`);
+        }
+      });
+      it(`${vw}×${H}: durante a troca nenhuma caixa cobre outra`, () => {
+        for (let pos = -1; pos <= l.length + 1; pos += 0.05)
+          for (const { px } of folgas(naTela(layoutArco(pos, l, q(pos)), l, vw)))
+            assert.ok(px >= 0, `pos ${pos.toFixed(2)}: caixas sobrepostas em ${(-px).toFixed(1)} px`);
+      });
+    }
   });
-});
+}
