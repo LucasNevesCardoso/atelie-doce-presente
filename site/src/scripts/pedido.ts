@@ -92,7 +92,7 @@ export function iniciarPedido(produtos: Produto[], whatsapp: string, arte: (p: P
     const s = el('div', 's', p.peso ? `${p.peso} · ` : '');
     s.insertAdjacentHTML('beforeend', precoHtml(p));
     const qtd = el('div', 'qtd');
-    for (const [d, rotulo, txt] of [[-1, `Tirar um ${p.curto}`, '−'], [1, `Pôr mais um ${p.curto}`, '+']] as const) {
+    for (const [d, rotulo, txt] of [[-1, `Tirar um ${p.curto}`, '−'], [1, `Adicionar mais um ${p.curto}`, '+']] as const) {
       const b = el('button', '', txt); b.type = 'button'; b.dataset.d = String(d); b.setAttribute('aria-label', rotulo);
       b.addEventListener('click', () => mudar(p.sku, d));
       qtd.append(b);

@@ -31,7 +31,7 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
 
   function mensagem() {
     const lista = itens.map((s) => `• ${nomeComPeso(porSku.get(s)!)}`);
-    return ['Olá! Vim pelo site do Ateliê Doce Presente e quero montar uma cesta com:', '', ...lista, '', 'Pode me passar o preço e a disponibilidade?'].join('\n');
+    return ['Olá! Vim pelo site do Ateliê Doce Presente e quero pedir estes itens:', '', ...lista, '', 'Pode me passar o preço e a disponibilidade?'].join('\n');
   }
 
   /** Põe cada presente no lugar dele: o novo cai na cesta, os outros se reacomodam. */
@@ -77,7 +77,7 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
     nome.textContent = p.curto;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'tirar'; b.innerHTML = X;
-    b.setAttribute('aria-label', `Tirar ${p.nome} da cesta`);
+    b.setAttribute('aria-label', `Tirar ${p.nome} da lista`);
     b.addEventListener('click', () => {
       const i = itens.indexOf(p.sku);
       por(p.sku);
@@ -95,7 +95,7 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
     nomes.replaceChildren(...itens.map((s) => chip(porSku.get(s)!)));
     const n = itens.length;
     miniaturas.forEach((m) => m.setAttribute('aria-pressed', String(itens.includes(m.dataset.sku!))));
-    conta.textContent = `${n} ${n === 1 ? 'presente' : 'presentes'}`;
+    conta.textContent = `${n} ${n === 1 ? 'item' : 'itens'}`;
     wa.setAttribute('aria-disabled', String(n === 0));
     pr.disabled = n === 0;
     const t = encodeURIComponent(mensagem());
@@ -108,7 +108,7 @@ export function iniciarCesta(opts: { produtos: Produto[]; arte(p: Produto): stri
     mexeu = true;
     const r = alternar(itens, sku, cabem);
     // a região fica sempre no DOM para o leitor de tela anunciar a troca do texto
-    const motivo = itens.length >= MAX_CESTA ? `A cesta tem ${MAX_CESTA} lugares.` : 'Esse presente não cabe mais na cesta.';
+    const motivo = itens.length >= MAX_CESTA ? `O limite é de ${MAX_CESTA} itens.` : 'Esse item não cabe mais na imagem.';
     aviso.textContent = r.cheia ? `${motivo} Tire um no × para trocar.` : '';
     if (r.cheia) {
       if (!reduz) gsap.fromTo(cena, { x: -10 }, { x: 0, duration: 0.5, ease: 'elastic.out(1, 0.3)' });

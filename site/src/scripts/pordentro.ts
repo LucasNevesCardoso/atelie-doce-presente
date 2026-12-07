@@ -1,4 +1,4 @@
-// "Por dentro do presente": seção fixada na rolagem, 4 passos com a caixa girando 180°/passo
+// Ficha do produto: seção fixada na rolagem, 4 passos com a caixa girando 180°/passo
 // e a "tempestade" de enfeites no fim. A caixa é desenhada pelo hero (WebGL) ou aqui em CSS 3D (reserva).
 import { reduz, clamp, lerp, easeInOut, tween, type Tween } from './motion';
 import { palco } from './palco';
@@ -28,9 +28,9 @@ export function iniciarPorDentro(opts: {
   const camadas = [sec.querySelector<HTMLElement>('.storm.atras')!, sec.querySelector<HTMLElement>('.storm.frente')!];
 
   const TXT = [
-    { t: 'Você escolhe', d: 'Pelo site ou pelo WhatsApp. Se ficar em dúvida, eu ajudo.' },
-    { t: 'O que diz a embalagem', d: 'Nome, peso e descrição copiados da marca. Ingredientes e alergênicos: consulte o rótulo.' },
-    { t: 'Eu monto e embrulho', d: 'Escolho com você, monto e embrulho para presentear.' },
+    { t: '', d: '' },
+    { t: 'Rótulo', d: 'Nome, peso e descrição copiados da embalagem da marca. Ingredientes e alergênicos: consulte o rótulo.' },
+    { t: 'Como pedir', d: 'Adicione ao pedido e envie a lista pelo WhatsApp. Preço e disponibilidade são confirmados na conversa.' },
     { t: '', d: '' },
   ];
   let prod: Produto | null = null;
@@ -44,7 +44,8 @@ export function iniciarPorDentro(opts: {
   // ---------- passos ----------
   let atual = -1, baseRy = 0, rzFlip = 0, tw: Tween | null = null;
   function textos(n: number) {
-    const d = n === 3 && prod ? { t: prod.curto, d: `${prod.peso ? prod.peso + ' · ' : ''}${precoTexto(prod)}` } : TXT[n];
+    const d = n === 3 && prod ? { t: prod.curto, d: `${prod.peso ? prod.peso + ' · ' : ''}${precoTexto(prod)}` }
+      : n === 0 && prod ? { t: prod.curto, d: `Linha ${prod.linha}. Role para ver a embalagem, o rótulo e o preço.` } : TXT[n];
     const troca = () => { tit.textContent = d.t; txt.textContent = d.d; num.textContent = String(n + 1).padStart(2, '0'); };
     passos.forEach((b, i) => b.setAttribute('aria-current', String(i === n)));
     sec.classList.toggle('final', n === 3);
@@ -143,7 +144,7 @@ export function iniciarPorDentro(opts: {
       prod = p;
       sec.style.setProperty('--c', p.cor);
       imF.src = frente; imV.src = verso;
-      if (atual === 3) { tit.textContent = p.curto; textos(3); }
+      if (atual === 0 || atual === 3) textos(atual);
     },
   };
 }

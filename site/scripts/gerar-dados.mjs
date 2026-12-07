@@ -5,7 +5,7 @@ import { writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { TEXTURAS, lerCsv as csv, lerTexto as ler, arquivosRegistrados, configPublicacao, precosAprovados } from './comum.mjs';
+import { TEXTURAS, lerCsv as csv, lerTexto as ler, arquivosRegistrados, configPublicacao, precosAprovados, pendencias } from './comum.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OP = resolve(SITE, '..');
@@ -128,11 +128,23 @@ if (comFoto.length || TEX.length) {
   console.log(`atlas: ${comFoto.length} fotos + ${enfeites.length} enfeites, ${W}x${H}, ${(img.length / 1024).toFixed(0)} KB`);
 } else if (existsSync(ATLAS)) rmSync(ATLAS);
 
+// Dados da loja (como pedir, pagamento, entrega, perguntas, sobre, identificação): dados/loja.json.
+const loja = JSON.parse(ler(join(SITE, 'dados', 'loja.json')));
+delete loja._leia;
+const pendentes = pendencias(loja).map((k) => `loja.${k}`).concat(pendencias(temporada).map((k) => `temporada.${k}`));
+if (pendentes.length) {
+  if (process.env.ADP_INDEXAR === '1') {
+    console.error(`ERRO: build de produção com ${pendentes.length} dado(s) [A CONFIRMAR] em dados/loja.json ou na temporada: ${pendentes.join(', ')}`);
+    process.exit(1);
+  }
+  avisos.push(`${pendentes.length} dado(s) [A CONFIRMAR] (prévia; produção falha): ${pendentes.join(', ')}`);
+}
+
 const c = contato();
 if (!c.whatsapp) avisos.push('WhatsApp vazio (../dados/contato.md ou ADP_WHATSAPP): botão abre o WhatsApp para escolher o contato');
 if (!tabela.size) avisos.push('precos-aprovados.csv sem preço vigente: tudo "consulte"');
 
-const out = { gerado_em: new Date().toISOString(), teste_fotos: TESTE, publicacao, temporada, contato: c, atlas, enfeites, produtos };
+const out = { gerado_em: new Date().toISOString(), teste_fotos: TESTE, publicacao, temporada, contato: c, loja, atlas, enfeites, produtos };
 mkdirSync(join(SITE, 'src', 'data'), { recursive: true });
 writeFileSync(join(SITE, 'src', 'data', 'site.json'), JSON.stringify(out, null, 2));
 console.log(`site.json: ${produtos.length} produtos, ${produtos.filter((p) => p.destaque).length} destaques, ${tabela.size} preços vigentes`);

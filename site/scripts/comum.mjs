@@ -119,3 +119,51 @@ export function arquivosRegistrados(texto) {
   }
   return s;
 }
+
+// ---------- texto claro (issue #26, guia-texto-claro.md) ----------
+// Expressões que não podem aparecer no site: marca (oficial/grátis/sorteio) e frases de efeito.
+export const TEXTO_PROIBIDO = [
+  [/\boficia(l|is)\b/i, '"oficial"'],
+  [/loja\s+oficial/i, '"loja oficial"'],
+  [/@cacaushow|cacaushow\.(com|net|br)/i, 'domínio/@ com "cacaushow"'],
+  [/\bgr[aá]tis\b/i, '"grátis"'],
+  [/\bsorteio\b/i, '"sorteio"'],
+  [/bit\.ly|tinyurl|encurtador/i, 'link encurtado'],
+  [/mont(o|amos|a)\s+e\s+embrulh(o|amos|a)/i, '"monto e embrulho"'],
+  [/montad[oa]s?\s+[àa]\s+m[ãa]o/i, '"montados à mão"'],
+  [/do\s+pedido\s+[àa]\s+entrega/i, '"do pedido à entrega"'],
+  [/por\s+dentro\s+do\s+presente/i, '"por dentro do presente"'],
+  [/que\s+vira\s+presente/i, '"que vira presente"'],
+  [/feito\s+com\s+carinho/i, '"feito com carinho"'],
+  [/momentos?\s+especia(l|is)/i, '"momentos especiais"'],
+  [/\bmagia\b/i, '"magia"'],
+];
+export function textoProibido(t) {
+  t = t.replace(/&nbsp;|&#160;| /g, ' '); // espaço inquebrável não escapa da trava
+  const achados = [];
+  for (const [re, nome] of TEXTO_PROIBIDO) {
+    const m = t.match(re);
+    if (m) achados.push({ nome, trecho: t.slice(Math.max(0, m.index - 40), m.index + 40) });
+  }
+  return achados;
+}
+
+// Dados a confirmar: "[A CONFIRMAR: ...]". Devolve o caminho de cada um (ex.: entrega.taxa).
+export const MARCA_PENDENTE = '[A CONFIRMAR';
+export function pendencias(v, caminho = '') {
+  if (typeof v === 'string') return v.includes(MARCA_PENDENTE) ? [caminho] : [];
+  if (Array.isArray(v)) return v.flatMap((x, i) => pendencias(x, `${caminho}[${i}]`));
+  if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => pendencias(x, caminho ? `${caminho}.${k}` : k));
+  return [];
+}
+
+// Decisão D1 (#26): a descrição copiada da embalagem da marca (campo "descricao" do produto) é exceção à trava.
+// Só o texto exato de cada descrição sai da checagem (cru, em JSON e em HTML); o mesmo termo em texto próprio reprova.
+const htmlEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+export function semDescricoesDaMarca(t, descricoes) {
+  for (const d of descricoes.filter(Boolean)) {
+    const json = JSON.stringify(d).slice(1, -1);
+    for (const v of new Set([d, json, json.replace(/</g, '\u003c'), htmlEsc(d)])) t = t.split(v).join(' ');
+  }
+  return t;
+}

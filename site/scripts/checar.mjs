@@ -1,17 +1,13 @@
-// Trava de marca no build: reprova texto proibido no HTML gerado.
+// Trava de marca e de texto claro no build: reprova texto proibido no HTML gerado
+// e, no build de produção (ADP_INDEXAR=1), qualquer "[A CONFIRMAR: ...]" que sobrou.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { textoProibido, MARCA_PENDENTE, semDescricoesDaMarca } from './comum.mjs';
 
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const regras = [
-  [/\boficia(l|is)\b/i, '"oficial"'],
-  [/loja\s+oficial/i, '"loja oficial"'],
-  [/@cacaushow|cacaushow\.(com|net|br)/i, 'domínio/@ com "cacaushow"'],
-  [/\bgr[aá]tis\b/i, '"grátis"'],
-  [/\bsorteio\b/i, '"sorteio"'],
-  [/bit\.ly|tinyurl|encurtador/i, 'link encurtado'],
-];
+const PRODUCAO = process.env.ADP_INDEXAR === '1';
+const DESCRICOES = JSON.parse(readFileSync(join(DIST, '..', 'src', 'data', 'site.json'), 'utf8')).produtos.map((p) => p.descricao);
 let erros = 0, arquivos = 0, total = 0;
 function andar(d) {
   for (const n of readdirSync(d)) {
@@ -22,10 +18,8 @@ function andar(d) {
     if (!['.html', '.js', '.css', '.json'].includes(extname(n))) continue;
     // só o texto visível/strings, não nomes de arquivo de logo
     const t = readFileSync(p, 'utf8').replace(/logo-cacau-show[\w-]*\.svg/g, '');
-    for (const [re, nome] of regras) {
-      const m = t.match(re);
-      if (m) { console.error(`ERRO ${n}: ${nome} → "${t.slice(Math.max(0, m.index - 40), m.index + 40)}"`); erros++; }
-    }
+    for (const { nome, trecho } of textoProibido(semDescricoesDaMarca(t, DESCRICOES))) { console.error(`ERRO ${n}: ${nome} → "${trecho}"`); erros++; }
+    if (PRODUCAO && t.includes(MARCA_PENDENTE)) { console.error(`ERRO ${n}: sobrou "[A CONFIRMAR: ...]" no build de produção`); erros++; }
   }
 }
 andar(DIST);

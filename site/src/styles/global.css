@@ -471,3 +471,43 @@ html[data-render="dom"] .cx3d { display: block; }
   .nav-dir .pilula { padding: 0 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .storm { display: none; } }
+/* ---------- seções de informação (issue #26) ---------- */
+.hero-links { margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; pointer-events: auto; }
+.hero-links .pilula { min-height: 44px; }
+.info { background: var(--papel); padding: 56px 20px 40px; position: relative; z-index: 3; }
+#como.info { padding-bottom: 40px; }
+.info-in { max-width: 1360px; margin: 0 auto; }
+.info .sec-titulo { font-size: clamp(36px, 9vw, 72px); margin-bottom: 22px; }
+.fatos { margin: 20px 0 0; display: grid; gap: 10px; }
+#como .fatos { max-width: 1360px; margin: 24px auto 0; }
+.fatos div { background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 0 rgba(42,26,20,.06); }
+.fatos dt { font: 700 12px/1.2 "Outfit"; letter-spacing: .14em; text-transform: uppercase; color: var(--caramelo); }
+.fatos dd { margin: 6px 0 0; font-size: 16px; color: var(--ink); overflow-wrap: anywhere; }
+.faq { display: grid; gap: 10px; }
+.faq details { background: #fff; border-radius: 16px; box-shadow: 0 1px 0 rgba(42,26,20,.06); }
+.faq summary { cursor: pointer; padding: 16px; min-height: 44px; font: 700 17px/1.3 "Outfit"; }
+.faq summary:focus-visible { outline: 3px solid var(--caramelo); outline-offset: 2px; border-radius: 16px; }
+.faq details p { margin: 0; padding: 0 16px 16px; font-size: 15.5px; color: #5a443b; overflow-wrap: anywhere; }
+.sobre-in { display: grid; gap: 24px; }
+.sobre-foto { margin: 0; aspect-ratio: 4/5; max-width: 360px; width: 100%; border-radius: 20px; background: #efe3d3; display: grid; place-items: center; overflow: hidden; }
+.sobre-foto img { width: 100%; height: 100%; object-fit: cover; }
+.sobre-foto figcaption { padding: 20px; text-align: center; color: #5a443b; font-size: 15px; }
+.sobre-txt { font-size: 17px; line-height: 1.5; color: #5a443b; margin: 0 0 14px; overflow-wrap: anywhere; }
+.info .sub { font: 700 13px/1.2 "Outfit"; letter-spacing: .16em; text-transform: uppercase; color: var(--marrom2); margin: 28px 0 10px; }
+.avaliacoes { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+#contato { padding-bottom: 72px; }
+@media (min-width: 900px) {
+  .info { padding: 96px calc(40 * 100vw / 1440) 56px; }
+  .fatos { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .sobre-in { grid-template-columns: 360px 1fr; gap: 60px; align-items: start; }
+  .faq { max-width: 900px; }
+}
+.fatos dt { color: #8a4f26; } /* 6,4:1 sobre branco (#b5713f dava 3,9:1) */
+.hero-quem { margin: 10px 0 0; font: 700 12px/1.3 "Outfit"; letter-spacing: .12em; text-transform: uppercase; color: var(--creme2); text-align: center; pointer-events: auto; }
+.links a { white-space: nowrap; }
+.hero-quem.topo { display: none; }
+/* paisagem baixa: a linha da revendedora sobe para o topo do herói (o rodapé do herói sai da tela; ver #11) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero-quem.topo { display: block; position: absolute; z-index: 5; top: calc(70px + var(--safe-t, 0px)); left: 0; right: 0; margin: 0; }
+  .hero-txt .hero-quem, .hero-links { display: none; }
+}
