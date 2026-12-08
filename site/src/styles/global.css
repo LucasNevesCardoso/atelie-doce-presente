@@ -357,7 +357,7 @@ html.pale .hero-info strong.agora.destaque { color: var(--vinho); }
 @media (max-width: 359px) { .prevista { display: none; } }
 
 /* ---------- ficha do produto ---------- */
-#por-dentro { position: relative; height: 430svh; background: #1f0f09; color: var(--creme2); --c: var(--marrom); }
+#por-dentro { position: relative; height: 300svh; background: #1f0f09; color: var(--creme2); --c: var(--marrom); }
 #por-dentro .pin-back { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 .in-glow { position: absolute; inset: 0; background: radial-gradient(58% 46% at 50% 47%, color-mix(in srgb, var(--c) 80%, transparent), transparent 72%),
   radial-gradient(120% 90% at 50% 120%, rgba(201,162,74,.16), transparent 60%); transition: background .6s; }
@@ -442,7 +442,7 @@ html[data-render="dom"] .cx3d { display: block; }
 @media (max-width: 819px) and (max-height: 700px) { .in-tit { font-size: 30px; } .in-txt { font-size: 14px; } #por-dentro .pin-front { padding-top: 72px; } #inBar { height: 30svh; } }
 
 @media (min-width: 820px) {
-  #por-dentro { height: 480vh; }
+  #por-dentro { height: 340vh; }
   #por-dentro .pin-front { grid-template-columns: 1fr auto 1fr; grid-template-rows: 1fr; align-items: center; justify-items: stretch; column-gap: 48px;
     padding: 88px calc(64 * 100vw / 1440) 40px; text-align: left; }
   .in-topo { grid-column: 1; grid-row: 1; justify-items: start; max-width: 440px; }
