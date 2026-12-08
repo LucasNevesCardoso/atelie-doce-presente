@@ -108,7 +108,7 @@ export function iniciarPorDentro(opts: {
     if (r.top < vh && r.bottom > 0) {
       const p = clamp(-r.top / Math.max(1, r.height - vh));
       const alvo = pose(p), q = clamp((p - FIM) / (1 - FIM));
-      if (alvo.n !== atual) { atual = alvo.n; textos(atual); }
+      if (alvo.texto !== atual) { atual = alvo.texto; textos(atual); }
       // sem movimento: a caixa muda de lado sem girar e sem zoom
       const ryAlvo = reduz ? (Math.abs(alvo.ry - 180) < 90 ? 180 : 0) : alvo.ry;
       const sAlvo = reduz ? 1 : alvo.s;
