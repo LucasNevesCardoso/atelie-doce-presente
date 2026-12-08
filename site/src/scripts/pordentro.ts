@@ -1,12 +1,11 @@
-// Ficha do produto: seção fixada na rolagem, 4 passos com a caixa girando 180°/passo
-// e a "tempestade" de enfeites no fim. A caixa é desenhada pelo hero (WebGL) ou aqui em CSS 3D (reserva).
-import { reduz, clamp, lerp, easeInOut, tween, type Tween } from './motion';
+// Ficha do produto: seção fixada na rolagem, 4 passos. A caixa fica quase parada: cada passo tem uma pose
+// (ângulo e zoom) e a rolagem leva de uma pose à outra. Um só giro curto: frente → verso no Rótulo e volta.
+// No fim, alguns enfeites caem uma vez, devagar (nada em loop). A caixa é desenhada pelo hero (WebGL) ou aqui em CSS 3D (reserva).
+import { reduz, clamp, lerp } from './motion';
+import { POSES, FIM, PASSO, pose } from './ficha-pose';
 import { palco } from './palco';
 import type { Produto } from './arte';
 import { precoTexto } from './preco';
-
-const ANG = [0, 180, 360, 720];
-const seno = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 
 export interface Enfeite { nome: string; x: number; y: number; w: number; h: number }
 export interface PorDentro { produto(p: Produto, frente: string, verso: string): void }
@@ -42,7 +41,7 @@ export function iniciarPorDentro(opts: {
   const [imF, imV] = [...cx.querySelectorAll('img')];
 
   // ---------- passos ----------
-  let atual = -1, baseRy = 0, rzFlip = 0, tw: Tween | null = null;
+  let atual = -1;
   function textos(n: number) {
     const d = n === 3 && prod ? { t: prod.curto, d: `${prod.peso ? prod.peso + ' · ' : ''}${precoTexto(prod)}` }
       : n === 0 && prod ? { t: prod.curto, d: `Linha ${prod.linha}. Role para ver a embalagem, o rótulo e o preço.` } : TXT[n];
@@ -51,39 +50,27 @@ export function iniciarPorDentro(opts: {
     sec.classList.toggle('final', n === 3);
     quero.tabIndex = n === 3 ? 0 : -1;
     if (reduz) { troca(); return; }
-    for (const el of [tit, txt, num]) el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-12px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+    for (const el of [tit, txt, num]) el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
     setTimeout(() => {
       troca();
-      [tit, txt, num].forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 50, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' }));
-    }, 210);
-  }
-  function irPasso(n: number) {
-    const de = baseRy, para = ANG[n], dir = Math.sign(para - de) || 1;
-    atual = n;
-    tw?.cancel();
-    const ms = reduz ? 0 : Math.min(1300, (720 * Math.abs(para - de)) / 180);
-    let trocou = false;
-    tw = tween(ms, seno, (v, t) => {
-      baseRy = lerp(de, para, v);
-      rzFlip = 14 * Math.sin(Math.PI * t) * dir;
-      if (!trocou && t >= 0.38) { trocou = true; textos(n); }
-    }, () => { rzFlip = 0; if (!trocou) textos(n); });
+      [tit, txt, num].forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: i * 60, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' }));
+    }, 190);
   }
   passos.forEach((b, i) => b.addEventListener('click', () => {
     const r = sec.getBoundingClientRect();
-    opts.rolar(scrollY + r.top + (i * 0.19 + 0.1) * (r.height - innerHeight));
+    opts.rolar(scrollY + r.top + (i + 0.3) * PASSO * (r.height - innerHeight));
   }));
   quero.addEventListener('click', () => opts.aoQuero(inBar.getBoundingClientRect()));
 
-  // ---------- tempestade ----------
+  // ---------- enfeites do fim: caem uma vez, devagar, guiados pela rolagem ----------
   let semente = 7;
   const rnd = () => ((semente = (semente * 16807) % 2147483647) / 2147483647);
   const tipos = opts.atlas && opts.enfeites.length ? opts.enfeites : null;
-  const pecas = Array.from({ length: 20 }, (_, i) => {
-    const atras = i % 5 < 2; // 8 atrás da caixa, 12 na frente
+  const pecas = Array.from({ length: 10 }, (_, i) => {
+    const atras = i % 3 === 0;
     const el = document.createElement('span');
     el.className = 'peca';
-    let tam = (atras ? 0.62 : 1) * (26 + rnd() * 34);
+    let tam = (atras ? 0.62 : 1) * (22 + rnd() * 26);
     if (tipos) {
       const e = tipos[i % tipos.length];
       const a = opts.atlas!, k = tam / Math.max(e.w, e.h);
@@ -98,41 +85,45 @@ export function iniciarPorDentro(opts: {
       if (t === 1) tam *= 1.1;
     }
     camadas[atras ? 0 : 1].appendChild(el);
-    return { el, atras, th: i * 2.39996, dir: i % 2 ? 1 : -1, r0: 0.62 + rnd() * 0.3, rmin: 0.55 + rnd() * 0.55, rot: rnd() * 360, vel: 0.7 + rnd() * 0.6, vis: false };
+    // coluna fixa (espalhada), atraso e giro curtos: cada peça cruza a tela uma vez
+    return { el, atras, x: (i + 0.5) / 10 + (rnd() - 0.5) * 0.06, atraso: rnd() * 0.35, rot: rnd() * 360, gira: (rnd() - 0.5) * 70, vis: false };
   });
-  function tempestade(q: number) {
-    const ligada = q > 0 && q < 1 && !reduz;
-    sec.classList.toggle('tempestade', ligada);
-    if (!ligada) { for (const p of pecas) if (p.vis) { p.el.style.opacity = '0'; p.vis = false; } return; }
-    const rb = inBar.getBoundingClientRect();
-    const cx0 = rb.left + rb.width / 2, cy0 = rb.top + rb.height / 2, M = Math.max(innerWidth, innerHeight);
+  function enfeites(q: number) {
+    const ligado = q > 0 && q < 1 && !reduz;
+    if (!ligado) { for (const p of pecas) if (p.vis) { p.el.style.opacity = '0'; p.vis = false; } return; }
+    const W = innerWidth, H = innerHeight;
     for (const p of pecas) {
-      const R = q < 0.55 ? lerp(p.r0 * M, p.rmin * rb.height, 1 - Math.pow(1 - q / 0.55, 3)) : lerp(p.rmin * rb.height, p.r0 * M * 1.15, Math.pow((q - 0.55) / 0.45, 2));
-      const a = p.th + p.dir * 2.4 * Math.PI * q * p.vel;
-      const x = cx0 + Math.cos(a) * R, y = cy0 + Math.sin(a) * R * 0.8;
-      const op = clamp(Math.min(q / 0.08, (1 - q) / 0.12));
-      p.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) rotate(${p.rot + p.dir * 540 * q}deg)`;
-      p.el.style.opacity = String(op * (p.atras ? 0.75 : 1));
+      const t = clamp((q - p.atraso) / 0.65);
+      const y = lerp(-0.1, 1.1, t) * H;
+      p.el.style.transform = `translate3d(${p.x * W}px, ${y}px, 0) translate(-50%, -50%) rotate(${p.rot + p.gira * t}deg)`;
+      p.el.style.opacity = String(clamp(Math.min(t / 0.15, (1 - t) / 0.15)) * (p.atras ? 0.45 : 0.7));
       p.vis = true;
     }
   }
 
-  // ---------- laço ----------
-  function quadro(now: number) {
+  // ---------- laço: só lê a rolagem; parado quando a seção está fora da tela ----------
+  let ry = POSES[0].ry, sc = 1, ultimo = '';
+  function quadro() {
     const r = sec.getBoundingClientRect(), vh = innerHeight;
-    const p = clamp(-r.top / Math.max(1, r.height - vh));
-    const n = Math.min(3, Math.floor(Math.min(p, 0.759) / 0.19));
-    const q = clamp((p - 0.76) / 0.24);
-    if (n !== atual) irPasso(n);
-    palco.ry = baseRy + 720 * easeInOut(q);
-    palco.rz = rzFlip;
-    palco.s = 1 + 0.06 * Math.sin(Math.PI * q);
-    palco.bob = reduz ? 0 : Math.sin(now / 900) * 6;
     if (r.top < vh && r.bottom > 0) {
-      escuro.style.opacity = String(0.45 * Math.sin(Math.PI * q));
-      tempestade(q);
-      if (document.documentElement.dataset.render !== 'gl') {
-        cx.style.transform = `translateY(${palco.bob}px) rotateZ(${palco.rz}deg) rotateY(${palco.ry}deg) scale(${palco.s})`;
+      const p = clamp(-r.top / Math.max(1, r.height - vh));
+      const alvo = pose(p), q = clamp((p - FIM) / (1 - FIM));
+      if (alvo.n !== atual) { atual = alvo.n; textos(atual); }
+      // sem movimento: a caixa muda de lado sem girar e sem zoom
+      const ryAlvo = reduz ? (Math.abs(alvo.ry - 180) < 90 ? 180 : 0) : alvo.ry;
+      const sAlvo = reduz ? 1 : alvo.s;
+      // amortecimento curto (sem loop: para quando chega na pose)
+      ry = reduz ? ryAlvo : lerp(ry, ryAlvo, 0.18);
+      sc = reduz ? sAlvo : lerp(sc, sAlvo, 0.18);
+      if (Math.abs(ry - ryAlvo) < 0.05) ry = ryAlvo;
+      if (Math.abs(sc - sAlvo) < 0.0005) sc = sAlvo;
+      palco.ry = ry; palco.s = sc; palco.rz = reduz ? 0 : 5 * alvo.giro; palco.bob = 0;
+      const chave = `${ry.toFixed(2)}|${sc.toFixed(4)}|${palco.rz.toFixed(2)}|${q.toFixed(3)}`;
+      if (chave !== ultimo) {
+        ultimo = chave;
+        escuro.style.opacity = String(0.2 * Math.sin(Math.PI * q));
+        enfeites(q);
+        if (document.documentElement.dataset.render !== 'gl') cx.style.transform = `rotateZ(${palco.rz}deg) rotateY(${ry}deg) scale(${sc})`;
       }
     }
     requestAnimationFrame(quadro);
