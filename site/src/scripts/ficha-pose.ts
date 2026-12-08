@@ -9,11 +9,13 @@ export const POSES = [{ ry: -14, s: 1 }, { ry: 180, s: 1.12 }, { ry: 12, s: 0.96
 // Fração da seção fixada para os 4 passos (o resto é o fim, com os enfeites).
 export const FIM = 0.86;
 export const PASSO = FIM / 4;
-// Últimos 35% de cada passo levam à pose seguinte; o resto fica parado.
+// Fração final de cada passo que leva à pose seguinte (#30: 48%, o giro não fica brusco no celular).
+export const TRANSICAO = 0.48;
+// n: passo da rolagem; texto: passo cujo texto aparece (troca no meio da transição, junto com a caixa).
 export function pose(p: number) {
   const x = Math.min(p, FIM) / PASSO, n = Math.min(3, Math.floor(x));
-  const t = n === 3 ? 0 : clamp((x - n - 0.65) / 0.35);
+  const t = n === 3 ? 0 : clamp((x - n - (1 - TRANSICAO)) / TRANSICAO);
   const a = POSES[n], b = POSES[Math.min(3, n + 1)], e = easeInOut(t);
-  return { n, ry: lerp(a.ry, b.ry, e), s: lerp(a.s, b.s, e), giro: Math.sin(Math.PI * t) * Math.sign(b.ry - a.ry) };
+  return { n, texto: t >= 0.5 ? n + 1 : n, ry: lerp(a.ry, b.ry, e), s: lerp(a.s, b.s, e), giro: Math.sin(Math.PI * t) * Math.sign(b.ry - a.ry) };
 }
 
